@@ -1,0 +1,15 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "scala",
+      "request": "launch",
+      "name": "ExtensionHostIntegrationTest",
+      "mainClass": "vscextension.ExtensionHostIntegrationTest",
+      "buildTarget": "file:/home/tab73/work/vscode-scalajs-hello/?id=root-it",
+      "args": [],
+      "jvmOptions": [],
+      "env": {}
+    }
+  ]
+}
