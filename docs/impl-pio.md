@@ -18,10 +18,10 @@ principles:
 
 2nd step:
 - let users setup a shortcut to quickly open platformio.ini file
-- able to quickly setup the default environment via quick pick. show the current default environment in the status bar.
-- expand/shrink selection of platformio.ini file
+- able to quickly setup the default environment via quick pick. show the current default environment in the status bar. when clicked, allow the user to change the default environment.
+- expand/shrink selection for platformio.ini file(port the parser from the old project?)
 - map error messages from the PlatformIO CLI(like the LOC of the error of the source file) to VS Code diagnostics immediately
-- make the specfic errs in the task output stand out, so users can quickly identify and address them(with a dialog, a persistent notification, etc?)
+- make the specfic errs in the task output stand out, so users can quickly identify and address them(with a dialog, a persistent notification, etc?), or don't let the task output scroll past the error message.
 
 3rd step:
 - investigate the clang-based tooling, which seems not well supported.
