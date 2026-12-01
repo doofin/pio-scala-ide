@@ -3,15 +3,25 @@ import org.scalajs.linker.interface.{ModuleKind, ModuleInitializer, ModuleSplitS
 
 val mScalaVersion = "3.3.9"
 val extOutdir = "out" // output directory for the extension
+val vscNpmDependencies = Seq(
+  "@types/vscode" -> "1.96.0",
+  "@types/node" -> "16.11.7",
+  "@types/node-fetch" -> "2.5.12",
+  "@vscode/prompt-tsx" -> "0.3.0-alpha.18",
+  "vscode-languageclient" -> "9.0.1"
+)
 // open command in sbt
-lazy val open = taskKey[Unit]("open vscode")
+lazy val launchVSCode = taskKey[Unit]("launch VS Code")
 lazy val prepareExtension = taskKey[Unit]("prepare extension output")
 
 addCommandAlias("compile", ";fastOptJS")
 addCommandAlias("dev", "~fastOptJS")
 addCommandAlias("fix", ";scalafixEnable;scalafixAll;")
+addCommandAlias("p", "publishLocal")
+addCommandAlias("open", ";fastOptJS;prepareExtension;launchVSCode")
 
-lazy val root = project
+// the library project
+lazy val root: Project = project
   .in(file("."))
   .enablePlugins(
     ScalaJSPlugin,
@@ -19,36 +29,21 @@ lazy val root = project
     ScalablyTypedConverterPlugin
   )
   .settings(
-    moduleName := "vscextension",
-    organization := "com.doofin",
+    moduleName := "vsc",
+    organization := "com.ecofunctor",
     scalaVersion := mScalaVersion,
-    // warn unused imports and vars
-    scalacOptions ++= Seq(
-      "-Wunused:all"
+    libraryDependencies ++= Seq(
+      "com.ecofunctor" %%% "vsc" % "0.1.0-SNAPSHOT"
     ),
-    // check if it is running in test
-    // testOptions += Tests.Setup(_ => sys.props("testing") = "true"),
-    Compile / fastOptJS / artifactPath := baseDirectory.value / "out" / "extension.js",
-    Compile / fullOptJS / artifactPath := baseDirectory.value / "out" / "extension.js",
+
+    scalacOptions ++= Seq(
+      "-Wunused:all" // warn unused imports and vars
+    ),
     libraryDependencies += "org.scalameta" %%% "munit" % "1.0.4" % Test,
-    Compile / npmDependencies ++=
-      Seq(
-        "@types/vscode" -> "1.96.0", //
-        "@types/node" -> "16.11.7", // ts 3.7
-        "@types/node-fetch" -> "2.5.12", // ts 3.7,compile error for scalablytyped
-        "@vscode/prompt-tsx" -> "0.3.0-alpha.18",
-        "vscode-languageclient" -> "9.0.1" // working with manuallly created facade
-      ),
-    /* ++ // check if it is running in test
-        (if (sys.props.get("testing") != Some("true"))
-           Seq(
-             "@types/vscode" -> "1.96.0"
-           )
-         else Seq.empty), */
-    // don't generate types with scalablytyped
+    Compile / npmDependencies ++= vscNpmDependencies,
     stIgnore ++= List(),
     prepareExtension := prepareExtensionTask().value,
-    open := openVSCodeTask().dependsOn(Compile / fastOptJS, prepareExtension).value
+    launchVSCode := openVSCodeTask().value
   )
 
 lazy val integrationTest = project
@@ -56,8 +51,11 @@ lazy val integrationTest = project
   .enablePlugins(ScalaJSPlugin)
   .dependsOn(root)
   .settings(
-    moduleName := "vscextension-test",
+    moduleName := "vsc-integration-test",
     scalaVersion := mScalaVersion,
+    libraryDependencies ++= Seq(
+      "com.ecofunctor" %%% "vsc" % "0.1.0-SNAPSHOT"
+    ),
     Compile / sourceDirectory := baseDirectory.value.getParentFile / "src" / "inteTest",
     Compile / mainClass := Some("vscextension.IntegrationTestMain"),
     scalaJSUseMainModuleInitializer := true,
