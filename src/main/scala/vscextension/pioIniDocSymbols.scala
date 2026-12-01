@@ -85,7 +85,7 @@ object pioIniDocSymbols {
             new vscode.DocumentSymbol(
               section.name,
               "pio section",
-              vscode.SymbolKind.Module,
+              vscode.SymbolKind.Field,
               range,
               headerRange
             )

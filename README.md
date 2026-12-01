@@ -33,9 +33,9 @@ Compile the extension and prepare its language server:
 sbt fastOptJS prepareExtension
 ```
 
-To create a `.vsix` package:
+To create a `.vsix` package in `out/`:
 ```bash
-cd out &&  npx vsce package
+sbt pkg
 ```
 
 ## Testing

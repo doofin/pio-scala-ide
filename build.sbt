@@ -13,11 +13,13 @@ val vscNpmDependencies = Seq(
 // open command in sbt
 lazy val launchVSCode = taskKey[Unit]("launch VS Code")
 lazy val prepareExtension = taskKey[Unit]("prepare extension output")
+lazy val packageVsix = taskKey[Unit]("package the extension as a VSIX")
 
 addCommandAlias("compile", ";fastOptJS")
 addCommandAlias("dev", "~fastOptJS")
 addCommandAlias("fix", ";scalafixEnable;scalafixAll;")
 addCommandAlias("p", "publishLocal")
+addCommandAlias("pkg", "packageVsix")
 addCommandAlias("open", ";fastOptJS;prepareExtension;launchVSCode")
 
 // the library project
@@ -42,6 +44,17 @@ lazy val root: Project = project
     ),
     Compile / npmDependencies ++= vscNpmDependencies,
     stIgnore ++= List(),
+    packageVsix := {
+      prepareExtension.value
+      val base = baseDirectory.value
+      val output = base / extOutdir
+      val log = streams.value.log
+      val command = Seq("npx", "--yes", "vsce", "package")
+      val exitCode = Process(command, output).!(log)
+      if (exitCode != 0) {
+        sys.error(s"Command failed ($exitCode): ${command.mkString(" ")}")
+      }
+    },
     prepareExtension := {
       val extensionBundle = (Compile / fastOptJS).value.data
       val base = baseDirectory.value
