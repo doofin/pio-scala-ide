@@ -32,7 +32,7 @@ object PioIniSectionParser {
       line.trim match {
         case SectionHeader(rawName) =>
           val name = rawName.trim
-          Some(name -> lineNumber)
+          Option.when(isSupported(name))(name -> lineNumber)
         case _ =>
           None
       }
@@ -44,6 +44,9 @@ object PioIniSectionParser {
       PioIniSection(name, startLine, endLineExclusive)
     }
   }
+
+  private def isSupported(name: String): Boolean =
+    name == "platformio" || (name.startsWith("env:") && name.drop(4).trim.nonEmpty)
 
 }
 

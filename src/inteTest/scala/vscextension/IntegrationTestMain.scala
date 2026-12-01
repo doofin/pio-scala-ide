@@ -13,12 +13,15 @@ import Mocha.*
   */
 object IntegrationTestMain {
   def main(args: Array[String]): Unit = {
-    mochaTest1.test1()
     pioBuildTest.test1()
 
     // integration tests for Munit. put your Munit test suites here
     val munitSuites =
-      Seq(new munitTest1, new LspIntegrationTest)
+      Seq(
+        new munitTest1,
+        new LspIntegrationTest,
+        new codeLensTest
+      )
     munitSuites.foreach(execMunitTests)
   }
 

@@ -18,6 +18,7 @@ object extensionMain {
     // register all commands
     commands.registerAllCommands(context)
     pioIniDocSymbols.register(context)
+    pioCodeLenses.register(context)
 
     // show the current language of the document
     documentProps.showProps
