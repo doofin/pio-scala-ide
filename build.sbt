@@ -29,17 +29,17 @@ lazy val root: Project = project
     ScalablyTypedConverterPlugin
   )
   .settings(
-    moduleName := "vsc",
+    moduleName := "pio-scala-ide",
     organization := "com.ecofunctor",
     scalaVersion := mScalaVersion,
     libraryDependencies ++= Seq(
+      "org.scalameta" %%% "munit" % "1.0.4" % Test,
       "com.ecofunctor" %%% "vsc" % "0.1.0-SNAPSHOT"
     ),
 
     scalacOptions ++= Seq(
       "-Wunused:all" // warn unused imports and vars
     ),
-    libraryDependencies += "org.scalameta" %%% "munit" % "1.0.4" % Test,
     Compile / npmDependencies ++= vscNpmDependencies,
     stIgnore ++= List(),
     prepareExtension := {
