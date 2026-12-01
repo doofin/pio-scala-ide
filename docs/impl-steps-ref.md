@@ -1,4 +1,6 @@
 # pioarduino IDE migration steps
+This is a reference for the implementation steps. we may not strictly follow it. the actual implementation steps is impl-pio.md
+
 
 Implement the migration in small, testable slices. The feature inventory is in
 [pio-migration-inventory.md](./pio-migration-inventory.md). Keep reusable
