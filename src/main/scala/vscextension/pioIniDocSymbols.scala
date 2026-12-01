@@ -5,10 +5,10 @@ import scala.scalajs.js.JSConverters.*
 
 import typings.node.pathMod
 import typings.vscode.mod as vscode
-// import com.
-import facade.vscodeUtils.*
+import com.ecofunctor.vsc.facade.vscodeUtils.*
+// import facade.vscodeUtils.*
 
-object PioIniSectionParser {
+object PioIniParser {
 
   /** Represents a section in platformio.ini file.
     *
@@ -26,13 +26,13 @@ object PioIniSectionParser {
   )
   private val SectionHeader = """^\[([^\[\]]+)\]$""".r
 
-  def parse(text: String): Seq[PioIniSection] = {
+  def parseToSection(text: String): Seq[PioIniSection] = {
     val lines = text.split("\n", -1).toIndexedSeq
     val headers = lines.zipWithIndex.flatMap { case (line, lineNumber) =>
       line.trim match {
         case SectionHeader(rawName) =>
           val name = rawName.trim
-          Option.when(isSupported(name))(name -> lineNumber)
+          Some(name -> lineNumber)
         case _ =>
           None
       }
@@ -44,9 +44,6 @@ object PioIniSectionParser {
       PioIniSection(name, startLine, endLineExclusive)
     }
   }
-
-  private def isSupported(name: String): Boolean =
-    name == "platformio" || (name.startsWith("env:") && name.drop(4).trim.nonEmpty)
 
 }
 
@@ -65,7 +62,7 @@ object pioIniDocSymbols {
         if (isPlatformioIni) {
           val lineCount = document.lineCount.toInt
 
-          PioIniSectionParser.parse(document.getText()).map { section =>
+          PioIniParser.parseToSection(document.getText()).map { section =>
             val startLine = section.startLine
             val endPosition =
               if (section.endLineEx < lineCount) {

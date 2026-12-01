@@ -6,9 +6,9 @@ import scala.scalajs.js.JSConverters.*
 
 import typings.node.pathMod
 import typings.vscode.mod as vscode
+import com.ecofunctor.vsc.facade.vscodeUtils.*
 
 import pio.*
-import facade.vscodeUtils.*
 
 object pioCodeLenses {
 
@@ -45,8 +45,8 @@ object pioCodeLenses {
       lineCount: Int,
       projectDir: String
   ): Seq[vscode.CodeLens] =
-    PioIniSectionParser
-      .parse(text)
+    PioIniParser
+      .parseToSection(text)
       .filter(_.name.startsWith("env:"))
       .map { section =>
         val environment = section.name.stripPrefix("env:")

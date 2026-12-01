@@ -1,7 +1,7 @@
 package vscextension
 
 import munit.FunSuite
-import vscextension.PioIniSectionParser.*
+import vscextension.PioIniParser.*
 
 class PioIniSectionParserSuite extends FunSuite {
   test("extracts PlatformIO and environment sections with section boundaries") {
@@ -15,7 +15,7 @@ platform = ststm32
 value = ignored
 """
 
-    val sections = PioIniSectionParser.parse(text)
+    val sections = PioIniParser.parseToSection(text)
 
     assertEquals(
       sections,
@@ -34,6 +34,6 @@ value = ignored
 key = value
 """
 
-    assertEquals(PioIniSectionParser.parse(text), Seq.empty)
+    assertEquals(PioIniParser.parseToSection(text), Seq.empty)
   }
 }

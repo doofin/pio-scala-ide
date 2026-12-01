@@ -1,10 +1,8 @@
 package vscextension
 
-import scala.concurrent.ExecutionContext.Implicits.global
-import scala.scalajs.js
-import scala.scalajs.js.JSConverters.*
-
 import typings.vscode.mod as vscode
+
+import scala.concurrent.ExecutionContext.Implicits.global
 import scala.scalajs.js
 import scala.scalajs.js.JSConverters.*
 
