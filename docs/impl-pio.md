@@ -14,3 +14,14 @@ principles:
 - [x] implement document symbol provider for platformio.ini(in a new file). for now, only like this [env:blackpill_f401ce] and [platformio] (sections within square brackets). Added a Scala unit test for supported sections and their ranges.
 . also write a scala unit test for it.
 - [x] implement code lens for platformio.ini sections, to upload filesystem images when the section starts with [env:...]. Also add an integration test for it.
+- [x] think how we can complement/improve over the existing pioarduino-vscode-ide, like more automation, more features, better integration with VS Code,etc. write a new doc, mentioning already implemented features(code lenses, document symbol provider, etc): [pio-scala product opportunities](./pio-scala-product-opportunities.md).
+
+2nd step:
+- let users setup a shortcut to quickly open platformio.ini file
+- able to quickly setup the default environment via quick pick. show the current default environment in the status bar.
+- expand/shrink selection of platformio.ini file
+- map error messages from the PlatformIO CLI(like the LOC of the error of the source file) to VS Code diagnostics immediately
+- make the specfic errs in the task output stand out, so users can quickly identify and address them(with a dialog, a persistent notification, etc?)
+
+3rd step:
+- investigate the clang-based tooling, which seems not well supported.
