@@ -6,10 +6,12 @@ import scala.scalajs.js.JSConverters.*
 
 import typings.node.pathMod
 import typings.vscode.mod as vscode
-import com.ecofunctor.vsc.facade.vscodeUtils.*
 
+import com.ecofunctor.vsc.facade.vscodeUtils.*
 import pio.*
 
+/** This register code lenses for platformio.ini files
+  */
 object pioCodeLenses {
 
   def register(context: vscode.ExtensionContext): Unit = {
@@ -20,19 +22,24 @@ object pioCodeLenses {
         .setScheme("file")
 
     val provider = vscode.CodeLensProvider({ (document, _) =>
-      if (!pathMod.basename(document.uri.fsPath).equalsIgnoreCase("platformio.ini")) {
+      val ifNotPlatformioIni =
+        !pathMod.basename(document.uri.fsPath).equalsIgnoreCase("platformio.ini")
+
+      if (ifNotPlatformioIni) {
         js.Array[vscode.CodeLens]()
       } else {
         val projectDir = pathMod.dirname(document.uri.fsPath)
 
-        docsToLenses(document.getText(), document.lineCount.toInt, projectDir).toJSArray
+        docsToLenses(
+          text = document.getText(),
+          lineCount = document.lineCount.toInt,
+          projectDir = projectDir
+        ).toJSArray
       }
     })
 
-    context.pushDisposable(
-      vscode.languages.registerCodeLensProvider(selector, provider)
-    )
-    context.pushDisposable(
+    context.pushDisposables(
+      vscode.languages.registerCodeLensProvider(selector, provider),
       vscode.commands.registerCommand(
         uploadCommand,
         argument => uploadFSCommand(argument)

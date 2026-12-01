@@ -42,11 +42,11 @@ object pio {
   def uploadFSCommand(argument: Any): Unit = {
     val request = argument.asInstanceOf[UploadFSReq]
     val task = new vscode.Task(
-      js.Dynamic.literal("type" -> uploadCommand).asInstanceOf[vscode.TaskDefinition],
-      vscode.TaskScope.Workspace,
-      s"Upload Filesystem Image: ${request.environment}",
-      "pio-scala",
-      pio.runPio(
+      taskDefinition = vscode.TaskDefinition(uploadCommand),
+      scope = vscode.TaskScope.Workspace,
+      name = s"Upload Filesystem Image: ${request.environment}",
+      source = "pio-scala",
+      execution = pio.runPio(
         Seq("run", "--environment", request.environment, "--target", "uploadfs"),
         request.projectDir
       )
@@ -54,7 +54,7 @@ object pio {
 
     vscode.tasks.executeTask(task).toFuture.failed.foreach { error =>
       vscode.window.showErrorMessage(
-        s"pio-scala: Failed to start filesystem upload: $error"
+        s"${task.name}: $error"
       )
     }
   }
