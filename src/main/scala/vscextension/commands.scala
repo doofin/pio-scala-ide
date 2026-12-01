@@ -7,7 +7,8 @@ import scala.scalajs.js
 
 import facade.vscodeUtils.*
 
-/** Commands are actions that a user can invoke in the vscode extension with command palette (ctrl+shift+p).
+/** Commands are actions that a user can invoke in the vscode extension with command palette
+  * (ctrl+shift+p).
   *
   * This object registers all the commands in the extension.
   */
@@ -16,10 +17,10 @@ object commands {
   def registerAllCommands(context: vscode.ExtensionContext) = {
     val cmds =
       Seq(
-        ("extension.helloWorld", showHello)
+        ("pio-scala.buildProject", (_: Any) => pioBuild.buildProject())
       )
 
-      // register the commands
+    // register the commands
     cmds foreach { (name, fun) =>
       context.pushDisposable(
         vscode.commands.registerCommand(name, fun)

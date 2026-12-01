@@ -14,6 +14,7 @@ import Mocha.*
 object IntegrationTestMain {
   def main(args: Array[String]): Unit = {
     mochaTest1.test1()
+    pioBuildTest.test1()
 
     // integration tests for Munit. put your Munit test suites here
     val munitSuites =

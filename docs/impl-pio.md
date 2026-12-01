@@ -10,4 +10,5 @@ principles:
 
 1st step: 
 - analyze the existing code under src-ref/pioarduino-vscode-ide/ and write down the key functionalities and components that need to be migrated to pio-scala-ide in a new document.
-- first MVP should be able to build the pio project. assuming pio command-line is already installed and available. the reference project is src-ref/32f401
+- [x] first MVP should be able to build the pio project. assuming pio command-line is already installed and available. the reference pio project is src-ref/32f401. Use **pio-scala: Build PlatformIO Project**; it finds `platformio.ini` in the open workspace and runs `pio run` in a VS Code terminal.
+- [ ] 

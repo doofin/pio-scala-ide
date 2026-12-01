@@ -42,7 +42,40 @@ lazy val root: Project = project
     libraryDependencies += "org.scalameta" %%% "munit" % "1.0.4" % Test,
     Compile / npmDependencies ++= vscNpmDependencies,
     stIgnore ++= List(),
-    prepareExtension := prepareExtensionTask().value,
+    prepareExtension := {
+      val extensionBundle = (Compile / fastOptJS).value.data
+      val base = baseDirectory.value
+      val log = streams.value.log
+      val output = base / extOutdir
+
+      IO.createDirectory(output / "server")
+      IO.createDirectory(output / "test")
+      IO.copyFile(base / "package.json", output / "package.json")
+      IO.copyFile(extensionBundle, output / "extension.js")
+      val sourceMap = file(extensionBundle.getPath + ".map")
+      if (sourceMap.exists) {
+        IO.copyFile(sourceMap, output / "extension.js.map")
+      }
+      IO.copyFile(base / "src" / "res" / "server.js", output / "server" / "server.js")
+      mLog(s"Copied server.js to output directory: ${output.getAbsolutePath}")
+
+      def run(command: Seq[String]): Unit = {
+        val exitCode = Process(command, base).!(log)
+        if (exitCode != 0) sys.error(s"Command failed ($exitCode): ${command.mkString(" ")}")
+      }
+
+      run(Seq("npm", "pkg", "set", "main=./extension", "--prefix", output.getAbsolutePath))
+      run(
+        Seq(
+          "npm",
+          "install",
+          "--prefix",
+          output.getAbsolutePath,
+          "--no-audit",
+          "--no-fund"
+        )
+      )
+    },
     launchVSCode := openVSCodeTask().value
   )
 
@@ -82,35 +115,6 @@ def openVSCodeTask(openVscode: Boolean = true): Def.Initialize[Task[Unit]] =
 
 def mLog(message: String): Unit = println(s"\u001b[33m[log] ${message}\u001b[0m")
 
-def prepareExtensionTask(): Def.Initialize[Task[Unit]] =
-  Def.task[Unit] {
-    val base = (ThisProject / baseDirectory).value
-    val log = (ThisProject / streams).value.log
-    val output = base / extOutdir
-
-    IO.createDirectory(output / "server")
-    IO.createDirectory(output / "test")
-    IO.copyFile(base / "package.json", output / "package.json")
-    IO.copyFile(base / "src" / "res" / "server.js", output / "server" / "server.js")
-    mLog(s"Copied server.js to output directory: ${output.getAbsolutePath}")
-
-    def run(command: Seq[String]): Unit = {
-      val exitCode = Process(command, base).!(log)
-      if (exitCode != 0) sys.error(s"Command failed ($exitCode): ${command.mkString(" ")}")
-    }
-
-    run(Seq("npm", "pkg", "set", "main=./extension", "--prefix", output.getAbsolutePath))
-    run(
-      Seq(
-        "npm",
-        "install",
-        "--prefix",
-        output.getAbsolutePath,
-        "--no-audit",
-        "--no-fund"
-      )
-    )
-  }
 /* lazy val installDependencies = Def.task[Unit] {
   val base = (ThisProject / baseDirectory).value
   val log = (ThisProject / streams).value.log

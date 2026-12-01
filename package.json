@@ -26,7 +26,7 @@
         "@vscode/test-electron": "^3.1.0"
     },
     "scripts": {
-        "pretest": "sbt \"vscodeExtension / fastOptJS\" prepareExtension \"integrationTest / fastOptJS\"",
+        "pretest": "sbt \"fastOptJS\" prepareExtension \"integrationTest / fastOptJS\"",
         "test": "FORCE_COLOR=1 vscode-test 2>&1 | grep --color=always -vE 'AgentHost|ChatModelSelection|DeprecationWarning|^\\[main|product\\.json|AgentPluginRepositoryService'"
     },
     "contributes": {
@@ -34,6 +34,11 @@
             {
                 "command": "extension.helloWorld",
                 "title": "Hello World"
+            },
+            {
+                "command": "pio-scala.buildProject",
+                "title": "Build PlatformIO Project",
+                "category": "pio-scala"
             }
         ],
         "menus": {
