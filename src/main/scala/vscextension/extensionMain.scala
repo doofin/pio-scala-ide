@@ -35,11 +35,6 @@ object extensionMain {
     // semantic syntax highlighting for TODO markers in Scala files
     SyntaxHighlighting.register(context)
 
-    // network requests
-    val url = "https://github.com/"
-    io.network.httpGet(url)
-    io.network.httpGetTyped(url)
-
     vscode.workspace.rootPath.foreach { projectRoot =>
       io.fileIO.createFile(projectRoot)
       val cfg = io.config.loadConfig(projectRoot + "/.vscode/settings.json")

@@ -45,11 +45,24 @@
                 "category": "pio-scala"
             }
         ],
+        "taskDefinitions": [
+            {
+                "type": "pio-scala-build",
+                "required": [],
+                "properties": {}
+            },
+            {
+                "type": "pio-scala-upload-filesystem",
+                "required": [],
+                "properties": {}
+            }
+        ],
         "problemMatchers": [
             {
                 "name": "pio-scala-gcc",
                 "label": "PlatformIO GCC",
                 "owner": "pio-scala",
+                "source": "pio-scala",
                 "fileLocation": "relative",
                 "pattern": {
                     "regexp": "^(.*?):([0-9]+):([0-9]+):\\s+(?:fatal )?(error):\\s+(.*)$",

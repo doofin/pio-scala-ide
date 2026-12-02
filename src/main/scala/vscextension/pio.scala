@@ -34,6 +34,7 @@ object pio {
   }
 
   val uploadCommand = "pio-scala.uploadFilesystemImage"
+  private val uploadTaskType = "pio-scala-upload-filesystem"
 
   /** vsc command to upload the filesystem image
     *
@@ -42,7 +43,7 @@ object pio {
   def uploadFSCommand(argument: Any): Unit = {
     val request = argument.asInstanceOf[UploadFSReq]
     val task = new vscode.Task(
-      taskDefinition = vscode.TaskDefinition(uploadCommand),
+      taskDefinition = vscode.TaskDefinition(uploadTaskType),
       scope = vscode.TaskScope.Workspace,
       name = s"Upload Filesystem Image: ${request.environment}",
       source = "pio-scala",
