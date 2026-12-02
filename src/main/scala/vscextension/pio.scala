@@ -53,11 +53,20 @@ object pio {
       )
     )
 
-    vscode.tasks.executeTask(task).toFuture.failed.foreach { error =>
-      vscode.window.showErrorMessage(
-        s"${task.name}: $error"
-      )
-    }
+    pioTasks
+      .runWithProgress(task)
+      .map { result =>
+        result.exitCode.toOption.filter(_ != 0).foreach { exitCode =>
+          vscode.window.showErrorMessage(
+            s"${task.name} failed with exit code $exitCode"
+          )
+        }
+        ()
+      }
+      .failed
+      .foreach { error =>
+        vscode.window.showErrorMessage(s"${task.name}: $error")
+      }
   }
 
 }

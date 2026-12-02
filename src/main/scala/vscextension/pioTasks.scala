@@ -1,8 +1,10 @@
 package vscextension
 
 import scala.concurrent.Future
+import scala.concurrent.Promise
 import scala.concurrent.ExecutionContext.Implicits.global
 import scala.scalajs.js
+import scala.scalajs.js.JSConverters.*
 
 import typings.node.pathMod
 import typings.vscode.mod as vscode
@@ -39,28 +41,73 @@ object pioTasks {
       }
   }
 
-  def runAndFocusFirstError(
+  def runWithProgress(task: vscode.Task): Future[vscode.TaskProcessEndEvent] = {
+    val options = vscode
+      .ProgressOptions(vscode.ProgressLocation.Notification)
+      .setLocation(vscode.ProgressLocation.Notification)
+      .setTitle(task.name)
+      .setCancellable(true)
+
+    vscode.window
+      .withProgress[vscode.TaskProcessEndEvent](
+        options,
+        (_, token) =>
+          executeTaskAndWait(task, token).toJSPromise
+            .asInstanceOf[typings.std.PromiseLike[vscode.TaskProcessEndEvent]]
+      )
+      .toFuture
+  }
+
+  private def executeTaskAndWait(
       task: vscode.Task,
-      projectDir: String
-  ): Future[Unit] = {
-    val taskEnded = scala.concurrent.Promise[Unit]()
-    val subscription = vscode.tasks.onDidEndTaskProcess(
-      { event =>
-        if (event.execution.task.name == task.name) {
-          taskEnded.trySuccess(())
+      token: vscode.CancellationToken
+  ): Future[vscode.TaskProcessEndEvent] = {
+    val processEnded = Promise[vscode.TaskProcessEndEvent]()
+    var execution: Option[vscode.TaskExecution] = None
+    var pendingEnd: Option[vscode.TaskProcessEndEvent] = None
+    var cancellationRequested = false
+
+    val processSubscription = vscode.tasks.onDidEndTaskProcess(
+      event => {
+        execution match {
+          case Some(active) if event.execution == active =>
+            processEnded.trySuccess(event)
+          case None if event.execution.task.name == task.name =>
+            pendingEnd = Some(event)
+          case _ => ()
         }
       },
       js.undefined,
       js.undefined
     )
+    val cancellationSubscription = token.onCancellationRequested(
+      _ => {
+        cancellationRequested = true
+        execution.foreach(_.terminate())
+      }
+    )
 
     vscode.tasks
       .executeTask(task)
       .toFuture
-      .flatMap(_ => taskEnded.future)
-      .flatMap(_ => focusFirstError(projectDir))
-      .andThen { case _ => subscription.dispose() }
+      .flatMap { active =>
+        execution = Some(active)
+        if (cancellationRequested) active.terminate()
+        pendingEnd.filter(_.execution == active).foreach(processEnded.trySuccess)
+        processEnded.future
+      }
+      .andThen { case _ =>
+        processSubscription.dispose()
+        cancellationSubscription.dispose()
+      }
   }
+
+  def runAndFocusFirstError(
+      task: vscode.Task,
+      projectDir: String
+  ): Future[Unit] =
+    runWithProgress(task)
+      .flatMap(_ => focusFirstError(projectDir))
 
   /** Focuses the first compiler error in the given PlatformIO project.
     *
