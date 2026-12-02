@@ -6,7 +6,7 @@ import typings.node.pathMod
 import typings.vscode.mod as vscode
 import munit.FunSuite
 
-class PioBuildDiagnosticsIntegrationTest extends FunSuite {
+class PioDiagnosticsTest extends FunSuite {
   test("publishes the PlatformIO compiler error at its source location") {
     val projectDir =
       pathMod.join(

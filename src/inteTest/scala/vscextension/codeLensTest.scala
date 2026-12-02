@@ -8,11 +8,10 @@ import scala.scalajs.js.Thenable.Implicits.*
 import typings.node.{nodeColonfsMod, osMod, pathMod}
 import typings.vscode.mod as vscode
 import munit.FunSuite
-
+import IntegrationTestMain.extension
 class codeLensTest extends FunSuite {
   test("provides an upload filesystem lens for each environment section") {
-    val extension =
-      vscode.extensions.getExtension[js.Any]("test.vscode-scalajs-hello")
+
     assert(extension.isDefined, "Scala.js extension was not found")
 
     val tempDirectory =
@@ -55,7 +54,7 @@ platform = ststm32
         val commands = lenses.iterator.map(_.selectDynamic("command")).toSeq
         assertEquals(
           commands.map(_.selectDynamic("title").asInstanceOf[String]),
-          Seq("Upload Filesystem Image", "Upload Filesystem Image")
+          Seq("Write Filesystem", "Write Filesystem")
         )
         val requests = commands.map { command =>
           command

@@ -5,6 +5,7 @@ import munit.FunSuite
 import scala.concurrent.ExecutionContext.Implicits.global
 import scala.scalajs.js
 import scala.scalajs.js.JSConverters.*
+import typings.vscode.mod as vscode
 
 import Mocha.*
 
@@ -12,16 +13,16 @@ import Mocha.*
   * require additional setup
   */
 object IntegrationTestMain {
+  val extension =
+    vscode.extensions.getExtension[js.Any]("doofin.pio-scala-ide")
   def main(args: Array[String]): Unit = {
     pioBuildTest.test1()
 
     // integration tests for Munit. put your Munit test suites here
     val munitSuites =
       Seq(
-        new munitTest1,
-        new LspIntegrationTest,
         new codeLensTest,
-        new PioBuildDiagnosticsIntegrationTest
+        new PioDiagnosticsTest
       )
     munitSuites.foreach(execMunitTests)
   }

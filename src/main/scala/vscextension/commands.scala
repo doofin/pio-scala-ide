@@ -17,7 +17,8 @@ object commands {
   def registerAllCommands(context: vscode.ExtensionContext) = {
     val cmds =
       Seq(
-        ("pio-scala.buildProject", (_: Any) => pioBuild.buildProject())
+        ("pio-scala.buildProject", (_: Any) => pioBuild.buildProject()),
+        ("extension.helloWorld", (arg: Any) => showHello(arg))
       )
 
     // register the commands

@@ -1,9 +1,10 @@
 package vscextension
 
+import scala.scalajs.js
 import typings.vscode.mod as vscode
 import vscextension.facade.vscodeUtils.consoleLog
 
-import scala.scalajs.js
+import IntegrationTestMain.extension
 
 import Mocha.*
 
@@ -14,9 +15,6 @@ object pioBuildTest {
   def test1(): Unit = {
     suite("pio commands integration suite") { () =>
       test("pio build command exists") { () =>
-        val extension =
-          vscode.extensions.getExtension[js.Any]("test.vscode-scalajs-hello")
-
         extension.get
           .activate()
           .`then`((_: js.Any) =>
