@@ -1,7 +1,7 @@
 package vscextension
 
 import munit.FunSuite
-import vscextension.PioIniParser.*
+import PioIniParser.*
 
 class PioIniSectionParserSuite extends FunSuite {
   test("extracts PlatformIO and environment sections with section boundaries") {

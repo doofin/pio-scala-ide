@@ -1,7 +1,9 @@
 import scala.sys.process.*
 import org.scalajs.linker.interface.{ModuleKind, ModuleInitializer, ModuleSplitStyle}
+val pureScalaDir = "scala-pure"
 
 val mScalaVersion = "3.3.9"
+val munitVersion = "1.0.4"
 val extOutdir = "out" // output directory for the extension
 val vscNpmDependencies = Seq(
   "@types/vscode" -> "1.96.0",
@@ -43,6 +45,9 @@ lazy val root: Project = project
       "-Wunused:all" // warn unused imports and vars
     ),
     Compile / npmDependencies ++= vscNpmDependencies,
+    Compile / unmanagedSourceDirectories +=
+      baseDirectory.value / "src" / "main" / pureScalaDir,
+
     stIgnore ++= List(),
     packageVsix := {
       prepareExtension.value
@@ -90,6 +95,22 @@ lazy val root: Project = project
       )
     },
     launchVSCode := openVSCodeTask().value
+  )
+// Scala.js unit tests run under Node without loading the VS Code extension.
+lazy val pureUnitTests = project
+  .in(file("src/test"))
+  .enablePlugins(ScalaJSPlugin)
+  .settings(
+    moduleName := "pureUnitTests",
+    scalaVersion := mScalaVersion,
+    Compile / unmanagedSourceDirectories +=
+      baseDirectory.value.getParentFile / "main" / pureScalaDir,
+    Test / unmanagedSourceDirectories := Seq(
+      baseDirectory.value / "scala",
+      baseDirectory.value / "java"
+    ),
+    Test / resourceDirectory := baseDirectory.value / "resources",
+    libraryDependencies += "org.scalameta" %%% "munit" % munitVersion % Test
   )
 
 lazy val integrationTest = project
