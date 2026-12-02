@@ -22,6 +22,7 @@ principles:
 - map error messages from the PlatformIO CLI(like the LOC of the error of the source file) to VS Code diagnostics immediately
 - [x] introduced an error in `src-ref/32f401-err`; `pio run` reports `src/main.cpp:21:2`, and the build task now maps GCC errors to VS Code diagnostics using the PlatformIO matcher.
 - [x] focus to the first build error in the diagnostics list after the build task completes, open its source file, and move the cursor to the error location.
+- focus to the first error in file only work after some delay or after several build task executions. add debug logs to help and fix.
 - make the specfic errs in the task output stand out, so users can quickly identify and address them(with a dialog, a persistent notification, etc?), or don't let the task output scroll past the error message.
 - use vsc progress notifications api to show the progress of long-running tasks like build, upload, and write filesystem actions.
 

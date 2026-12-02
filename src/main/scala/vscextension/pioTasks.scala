@@ -1,0 +1,141 @@
+package vscextension
+
+import scala.concurrent.Future
+import scala.concurrent.ExecutionContext.Implicits.global
+import scala.scalajs.js
+
+import typings.node.pathMod
+import typings.vscode.mod as vscode
+import vscextension.facade.vscodeUtils
+
+object pioTasks {
+  private val taskType = "pio-scala-build"
+
+  // this refers to the problem matcher in package.json
+  private val problemMatcher = "$pio-scala-gcc"
+
+  /** creates a pio run task for the specified project directory
+    *
+    * @param projectDir
+    *   The root directory of the PlatformIO project.
+    * @return
+    *   A VS Code task
+    */
+  def taskPioRun(projectDir: String): vscode.Task =
+    new vscode.Task(
+      taskDefinition = vscode.TaskDefinition(taskType),
+      scope = vscode.TaskScope.Workspace,
+      name = s"Build PlatformIO Project: ${pathMod.basename(projectDir)}",
+      source = "pio-scala",
+      execution = pio.runPio(Seq("run"), projectDir),
+      problemMatchers = js.Array(problemMatcher)
+    )
+
+  def run(projectDir: String): Unit = {
+    val task = taskPioRun(projectDir)
+    runAndFocusFirstError(task, projectDir).failed
+      .foreach { error =>
+        vscode.window.showErrorMessage(s"${task.name}: $error")
+      }
+  }
+
+  def runAndFocusFirstError(
+      task: vscode.Task,
+      projectDir: String
+  ): Future[Unit] = {
+    val taskEnded = scala.concurrent.Promise[Unit]()
+    val subscription = vscode.tasks.onDidEndTaskProcess(
+      { event =>
+        if (event.execution.task.name == task.name) {
+          taskEnded.trySuccess(())
+        }
+      },
+      js.undefined,
+      js.undefined
+    )
+
+    vscode.tasks
+      .executeTask(task)
+      .toFuture
+      .flatMap(_ => taskEnded.future)
+      .flatMap(_ => focusFirstError(projectDir))
+      .andThen { case _ => subscription.dispose() }
+  }
+
+  /** Focuses the first compiler error in the given PlatformIO project.
+    *
+    * @param projectDir
+    *   The root directory of the PlatformIO project.
+    * @return
+    *   A Future that completes when the first error has been focused, or immediately if no errors
+    *   are found.
+    */
+  def focusFirstError(projectDir: String): Future[Unit] =
+    getErrors(projectDir).headOption match {
+      case Some((uri, diagnostic)) =>
+        focusEditor(uri, diagnostic.range)
+      case None => Future.successful(())
+    }
+
+  /** open and focus to the document
+    *
+    * This is a bit problematic that it may only work at 2nd attempt
+    *
+    * @param uri
+    *   The range within the document to focus.
+    * @return
+    *   A Future that completes when the editor has been focused.
+    */
+  def focusEditor(uri: vscode.Uri, range: vscode.Range) = {
+    vscodeUtils.showMessageAndLog(s"Focusing editor for $uri")
+    vscode.workspace
+      .openTextDocument(uri)
+      .toFuture
+      .flatMap { doc =>
+        val opts = vscode
+          .TextDocumentShowOptions()
+          .setPreview(false)
+          .setViewColumn(vscode.ViewColumn.Active)
+          .setPreserveFocus(false)
+        vscode.window.showTextDocument(doc, opts).toFuture
+      }
+      .map { editor =>
+        val selection =
+          new vscode.Selection(range.start, range.start)
+        editor.selection = selection
+        editor.revealRange(selection)
+      }
+  }
+
+  /** Retrieves all errors for the given project directory.
+    *
+    * @param projectDir
+    *   The root directory of the project.
+    * @return
+    *   seq of (vscode.Uri, vscode.Diagnostic)
+    */
+  private def getErrors(
+      projectDir: String
+  ) = {
+    val diags = vscode.languages.getDiagnostics().toSeq
+    val projectErrors =
+      diags.flatMap { entry =>
+        val (uri, diagnostics) = (entry._1, entry._2)
+        val relativePath = pathMod.relative(projectDir, uri.fsPath)
+        val isInProject =
+          !pathMod.isAbsolute(relativePath) &&
+            relativePath != ".." &&
+            !relativePath.startsWith(s"..${pathMod.sep}")
+
+        diagnostics.toSeq
+          .filter { diagnostic =>
+            diagnostic.severity == vscode.DiagnosticSeverity.Error &&
+            diagnostic.source.toOption.contains("pio-scala") &&
+            isInProject
+          }
+          .map(uri -> _)
+      }
+
+    projectErrors
+  }
+}

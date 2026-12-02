@@ -59,5 +59,5 @@ object pioBuild {
   }
 
   private def runBuild(projectDir: String): Unit =
-    pioBuildTask.run(projectDir)
+    pioTasks.run(projectDir)
 }

@@ -16,9 +16,9 @@ class PioDiagnosticsTest extends FunSuite {
       )
     val sourceUri =
       vscode.Uri.file(pathMod.join(projectDir, "src", "main.cpp"))
-    val task = pioBuildTask.create(projectDir)
+    val task = pioTasks.taskPioRun(projectDir)
 
-    pioBuildTask.runAndFocusFirstError(task, projectDir).map { _ =>
+    pioTasks.runAndFocusFirstError(task, projectDir).map { _ =>
       val diagnostics = vscode.languages
         .getDiagnostics(sourceUri)
         .iterator
