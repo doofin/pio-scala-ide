@@ -20,7 +20,8 @@ object IntegrationTestMain {
       Seq(
         new munitTest1,
         new LspIntegrationTest,
-        new codeLensTest
+        new codeLensTest,
+        new PioBuildDiagnosticsIntegrationTest
       )
     munitSuites.foreach(execMunitTests)
   }

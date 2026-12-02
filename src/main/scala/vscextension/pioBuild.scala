@@ -58,14 +58,6 @@ object pioBuild {
       }
   }
 
-  private def runBuild(projectDir: String): Unit = {
-    val terminal = vscode.window.createTerminal(
-      vscode
-        .TerminalOptions()
-        .setName(s"pio-scala Build: ${pathMod.basename(projectDir)}")
-        .setCwd(projectDir)
-    )
-    terminal.show()
-    terminal.sendText("pio run")
-  }
+  private def runBuild(projectDir: String): Unit =
+    pioBuildTask.run(projectDir)
 }

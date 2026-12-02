@@ -19,9 +19,12 @@ principles:
 2nd step:
 - let users setup a shortcut to quickly open platformio.ini file
 - able to quickly setup the default environment via quick pick. show the current default environment in the status bar. when clicked, allow the user to change the default environment.
-- expand/shrink selection for platformio.ini file(port the parser from the old project?)
 - map error messages from the PlatformIO CLI(like the LOC of the error of the source file) to VS Code diagnostics immediately
+- [x] introduced an error in `src-ref/32f401-err`; `pio run` reports `src/main.cpp:21:2`, and the build task now maps GCC errors to VS Code diagnostics using the PlatformIO matcher.
+- focus to the first errors in the diagnostics list(open the corresponding source file and move the cursor to the error location) after the build task completes.
 - make the specfic errs in the task output stand out, so users can quickly identify and address them(with a dialog, a persistent notification, etc?), or don't let the task output scroll past the error message.
+- use vsc progress notifications api to show the progress of long-running tasks like build, upload, and write filesystem actions.
 
 3rd step:
+- expand/shrink selection for platformio.ini file(port the parser from the old project?)
 - investigate the clang-based tooling, which seems not well supported.
