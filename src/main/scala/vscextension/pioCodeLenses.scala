@@ -1,6 +1,5 @@
 package vscextension
 
-import scala.concurrent.ExecutionContext.Implicits.global
 import scala.scalajs.js
 import scala.scalajs.js.JSConverters.*
 
@@ -9,7 +8,6 @@ import typings.vscode.mod as vscode
 
 import com.ecofunctor.vsc.facade.vscodeUtils.*
 import pio.*
-import PioIniParser.*
 
 /** This register code lenses for platformio.ini files
   */

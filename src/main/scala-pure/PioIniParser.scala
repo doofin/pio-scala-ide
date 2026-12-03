@@ -34,6 +34,9 @@ object PioIniParser {
       val endLineExclusive =
         headers.lift(index + 1).map(_._2).getOrElse(lines.length)
       PioIniSection(name, startLine, endLineExclusive)
+    }.filter { section =>
+      section.name == "platformio" ||
+      (section.name.startsWith("env:") && section.name.stripPrefix("env:").nonEmpty)
     }
   }
 

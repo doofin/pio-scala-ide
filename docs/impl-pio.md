@@ -25,6 +25,7 @@ principles:
 - focus to the first error in file only work after some delay or after several build task executions. add debug logs to help and fix.
 - make the specfic errs in the task output stand out, so users can quickly identify and address them(with a dialog, a persistent notification, etc?), or don't let the task output scroll past the error message.
 - use vsc progress notifications api to show the progress of long-running tasks like build, upload, and write filesystem actions.
+- [x] make `scala-pure` a separate sbt project under `src/main/scala-pure`; its parser tests pass with `sbt test`.
 
 3rd step:
 - expand/shrink selection for platformio.ini file(port the parser from the old project?)
