@@ -71,12 +71,11 @@ object pioCodeLenses {
           .literal(projectDir = projectDir, environment = environment)
           .asInstanceOf[UploadFSReq]
 
-        // aka "Upload Filesystem Image"
         new vscode.CodeLens(
           range,
           vscode
             .Command(
-              title = "Write Filesystem",
+              title = "Build & Write FS",
               command = uploadCommand
             )
             .setArguments(js.Array(request))

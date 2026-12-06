@@ -54,7 +54,7 @@ platform = ststm32
         val commands = lenses.iterator.map(_.selectDynamic("command")).toSeq
         assertEquals(
           commands.map(_.selectDynamic("title").asInstanceOf[String]),
-          Seq("Write Filesystem", "Write Filesystem")
+          Seq("Build & Write FS", "Build & Write FS")
         )
         val requests = commands.map { command =>
           command

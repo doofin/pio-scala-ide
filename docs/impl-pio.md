@@ -26,6 +26,9 @@ principles:
 - make the specfic errs in the task output stand out, so users can quickly identify and address them(with a dialog, a persistent notification, etc?), or don't let the task output scroll past the error message.
 - use vsc progress notifications api to show the progress of long-running tasks like build, upload, and write filesystem actions.
 - [x] make `scala-pure` a separate sbt project under `src/main/scala-pure`; its parser tests pass with `sbt test`.
+- write filesystem: shall we build the filesystem first and then write the filesystem?
+- [x] add `buildfs` before `uploadfs` and change the code lens to **Build & Write FS**.
+- add a status bar item on the bottom right "pioScala: current default environment" and when clicked, show a quick pick to change the default environment(which updates platformio.ini)
 
 3rd step:
 - expand/shrink selection for platformio.ini file(port the parser from the old project?)

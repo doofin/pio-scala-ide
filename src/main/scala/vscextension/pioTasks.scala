@@ -42,21 +42,44 @@ object pioTasks {
   }
 
   def runWithProgress(task: vscode.Task): Future[vscode.TaskProcessEndEvent] = {
+    runTasksWithProgress(Seq(task), task.name).map(_.head)
+  }
+
+  def runTasksWithProgress(
+      tasks: Seq[vscode.Task],
+      title: String
+  ): Future[Seq[vscode.TaskProcessEndEvent]] = {
     val options = vscode
       .ProgressOptions(vscode.ProgressLocation.Notification)
       .setLocation(vscode.ProgressLocation.Notification)
-      .setTitle(task.name)
+      .setTitle(title)
       .setCancellable(true)
 
     vscode.window
-      .withProgress[vscode.TaskProcessEndEvent](
+      .withProgress[Seq[vscode.TaskProcessEndEvent]](
         options,
         (_, token) =>
-          executeTaskAndWait(task, token).toJSPromise
-            .asInstanceOf[typings.std.PromiseLike[vscode.TaskProcessEndEvent]]
+          executeTasks(tasks, token).toJSPromise
+            .asInstanceOf[typings.std.PromiseLike[Seq[vscode.TaskProcessEndEvent]]]
       )
       .toFuture
   }
+
+  private def executeTasks(
+      remaining: Seq[vscode.Task],
+      token: vscode.CancellationToken,
+      completed: Seq[vscode.TaskProcessEndEvent] = Seq.empty
+  ): Future[Seq[vscode.TaskProcessEndEvent]] =
+    remaining match {
+      case Seq() => Future.successful(completed)
+      case task +: next =>
+        executeTaskAndWait(task, token).flatMap { result =>
+          val allCompleted = completed :+ result
+          if (result.exitCode.toOption.contains(0))
+            executeTasks(next, token, allCompleted)
+          else Future.successful(allCompleted)
+        }
+    }
 
   private def executeTaskAndWait(
       task: vscode.Task,

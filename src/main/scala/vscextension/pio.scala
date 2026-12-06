@@ -36,36 +36,52 @@ object pio {
   val uploadCommand = "pio-scala.uploadFilesystemImage"
   private val uploadTaskType = "pio-scala-upload-filesystem"
 
+  def taskPioFilesystem(
+      projectDir: String,
+      environment: String,
+      target: String
+  ): vscode.Task = {
+    val taskName =
+      if (target == "buildfs") s"Build Filesystem: $environment"
+      else s"Write Filesystem: $environment"
+    new vscode.Task(
+      taskDefinition = vscode.TaskDefinition(uploadTaskType),
+      scope = vscode.TaskScope.Workspace,
+      name = taskName,
+      source = "pio-scala",
+      execution = runPio(
+        Seq("run", "--environment", environment, "--target", target),
+        projectDir
+      )
+    )
+  }
+
   /** vsc command to upload the filesystem image
     *
     * @param argument
     */
   def uploadFSCommand(argument: Any): Unit = {
     val request = argument.asInstanceOf[UploadFSReq]
-    val task = new vscode.Task(
-      taskDefinition = vscode.TaskDefinition(uploadTaskType),
-      scope = vscode.TaskScope.Workspace,
-      name = s"Upload Filesystem Image: ${request.environment}",
-      source = "pio-scala",
-      execution = pio.runPio(
-        Seq("run", "--environment", request.environment, "--target", "uploadfs"),
-        request.projectDir
-      )
+    val tasks = Seq(
+      taskPioFilesystem(request.projectDir, request.environment, "buildfs"),
+      taskPioFilesystem(request.projectDir, request.environment, "uploadfs")
     )
 
     pioTasks
-      .runWithProgress(task)
-      .map { result =>
-        result.exitCode.toOption.filter(_ != 0).foreach { exitCode =>
+      .runTasksWithProgress(tasks, s"Build & Write FS: ${request.environment}")
+      .map { results =>
+        results.lastOption.flatMap(_.exitCode.toOption).filter(_ != 0).foreach { exitCode =>
           vscode.window.showErrorMessage(
-            s"${task.name} failed with exit code $exitCode"
+            s"${results.last.execution.task.name} failed with exit code $exitCode"
           )
         }
         ()
       }
       .failed
       .foreach { error =>
-        vscode.window.showErrorMessage(s"${task.name}: $error")
+        vscode.window.showErrorMessage(
+          s"Build & Write FS: ${request.environment}: $error"
+        )
       }
   }
 
