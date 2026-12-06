@@ -30,6 +30,7 @@ principles:
 - [x] add `buildfs` before `uploadfs` and change the code lens to **Build & Write FS**.
 - [x] add a bottom-right status bar item showing `pioScala: <current default environment>`; clicking it lets users choose an environment and updates `platformio.ini`.
 - is npm test ok? run `npm test` to see
+- [x] make the Mocha facade more complete with assertions, etc, and use mocha for integration test of pioDiagnostics
 
 3rd step:
 - expand/shrink selection for platformio.ini file(port the parser from the old project?)

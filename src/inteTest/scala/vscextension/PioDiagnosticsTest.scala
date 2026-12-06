@@ -1,13 +1,17 @@
 package vscextension
 
 import scala.concurrent.ExecutionContext.Implicits.global
+import scala.concurrent.Future
+import scala.concurrent.Promise
 import scala.scalajs.js
+import scala.scalajs.js.JSConverters.*
+import scala.scalajs.js.timers.setTimeout
 
 import typings.node.pathMod
 import typings.vscode.mod as vscode
 import munit.FunSuite
 
-class PioDiagnosticsTest extends FunSuite {
+class PioTaskProgressTest extends FunSuite {
   test("keeps progress active until the task process exits") {
     val projectDir =
       pathMod.join(
@@ -27,28 +31,69 @@ class PioDiagnosticsTest extends FunSuite {
       assertEquals(result.exitCode.map(_.toInt).getOrElse(-1), 0)
     }
   }
+}
 
-// this test is de
-  test("publishes the PlatformIO compiler error at its source location") {
-    val projectDir =
-      pathMod.join(
-        vscode.workspace.rootPath.get,
-        "src-ref",
-        "32f401-err"
+object PioDiagnosticsTest {
+  import Mocha.*
+
+  private def waitForCompilerDiagnostic(attemptsRemaining: Int): Future[Unit] = {
+    val diagnosticPublished = vscode.languages
+      .getDiagnostics()
+      .iterator
+      .exists(entry =>
+        entry._2.iterator.exists(_.message.contains("was not declared"))
       )
-    val sourceUri =
-      vscode.Uri.file(pathMod.join(projectDir, "src", "main.cpp"))
-    val task = pioTasks.taskPioRun(projectDir)
 
-    pioTasks.runAndFocusFirstError(task, projectDir).map { _ =>
-      val diagnostics = vscode.languages
-        .getDiagnostics(sourceUri)
-        .iterator
-        .toSeq
-      val error =
-        diagnostics.find(_.message.contains("was not declared"))
-
-      assert(error.isDefined, "pio compiler should have reported an error")
+    if (diagnosticPublished || attemptsRemaining == 0)
+      Future.successful(())
+    else {
+      val delay = Promise[Unit]()
+      setTimeout(50)(delay.trySuccess(()))
+      delay.future.flatMap(_ => waitForCompilerDiagnostic(attemptsRemaining - 1))
     }
   }
+
+  def register(): Unit =
+    suite("pio diagnostics integration suite") { () =>
+      test("publishes the PlatformIO compiler error at its source location") { () =>
+        val projectDir =
+          pathMod.join(
+            vscode.workspace.rootPath.get,
+            "src-ref",
+            "32f401-err"
+          )
+        val sourceUri =
+          vscode.Uri.file(pathMod.join(projectDir, "src", "main.cpp"))
+        val task = pioTasks.taskPioRun(projectDir)
+
+        pioTasks
+          .runAndFocusFirstError(task, projectDir)
+          .flatMap(_ => waitForCompilerDiagnostic(attemptsRemaining = 40))
+          .map { _ =>
+            val diagnostics = vscode.languages
+              .getDiagnostics(sourceUri)
+              .iterator
+              .toSeq
+            val error =
+              diagnostics.find(_.message.contains("was not declared"))
+            val availableDiagnostics = vscode.languages
+              .getDiagnostics()
+              .iterator
+              .map { entry =>
+                val messages = entry._2.iterator.map(_.message).mkString("; ")
+                s"${entry._1.fsPath}: $messages"
+              }
+              .mkString(" | ")
+
+            assert(
+              error.isDefined,
+              s"Expected compiler diagnostic at ${sourceUri.fsPath}; found: $availableDiagnostics"
+            )
+            val diagnostic = error.get
+            assertEquals(diagnostic.range.start.line.toInt, 21, "unexpected error line")
+            assertEquals(diagnostic.range.start.character.toInt, 4, "unexpected error column")
+          }
+          .toJSPromise
+      }
+    }
 }

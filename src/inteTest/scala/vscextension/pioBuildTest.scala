@@ -20,11 +20,11 @@ object pioBuildTest {
             vscode.commands
               .getCommands()
               .`then`((commands: js.Array[String]) => {
-                assert(
+                Mocha.assert(
                   commands.contains("pio-scala.buildProject"),
                   "pio-scala.buildProject is not registered"
                 )
-                assert(
+                Mocha.assert(
                   commands.contains("pio-scala.selectDefaultEnvironment"),
                   "pio-scala.selectDefaultEnvironment is not registered"
                 )

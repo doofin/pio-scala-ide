@@ -9,20 +9,19 @@ import typings.vscode.mod as vscode
 
 import Mocha.*
 
-/** The main entry for integration test, via Mocha framework. Munit tests are also supported but
-  * require additional setup
-  */
+/** Entry point for Mocha tests and MUnit suites running in the VS Code host. */
 object IntegrationTestMain {
   val extension =
     vscode.extensions.getExtension[js.Any]("doofin.pio-scala-ide")
   def main(args: Array[String]): Unit = {
     pioBuildTest.test1()
+    PioDiagnosticsTest.register()
 
-    // integration tests for Munit. put your Munit test suites here
+    // Register MUnit suites through the Mocha bridge.
     val munitSuites =
       Seq(
         new codeLensTest,
-        new PioDiagnosticsTest
+        new PioTaskProgressTest
       )
     munitSuites.foreach(execMunitTests)
   }
