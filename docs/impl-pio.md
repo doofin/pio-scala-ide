@@ -54,4 +54,5 @@ clang/clangd related:
 - run some commands to test it
 - now, implement vsc command to trigger clang/clangd import of the compilation database. check the output in integration tests. remember to keep the code modular and maintainable. remember the information about the post processing of compilation database.
 - add integration test to invoke the clang/clangd for the generated compilation database
-- what's next? don't code yet
+- what's next? don't code yet . do we have intellisense support now? what remains to be done for features like code navigation, go to definition, etc
+- seems not working for manual testing. add a new integration test for clang/clangd with clang extension "llvm-vs-code-extensions.vscode-clangd"

@@ -33,6 +33,12 @@ PlatformIO compile command. It accepts clangd diagnostics from target headers
 so those compatibility issues are reported without making database-loading
 verification flaky.
 
+The VS Code extension-host test installs
+`llvm-vs-code-extensions.vscode-clangd`, prepares a small temporary
+PlatformIO project, then verifies `vscode.executeDefinitionProvider` resolves
+a function call to its definition in a header. It skips with a log message if
+the extension or `clangd` executable is unavailable.
+
 ## Try it with the reference project
 
 The repository includes a PlatformIO test project at

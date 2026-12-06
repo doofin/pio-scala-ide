@@ -6,14 +6,17 @@ import scala.concurrent.Future
 import scala.concurrent.Promise
 import scala.scalajs.js
 import scala.scalajs.js.JSConverters.*
+import scala.scalajs.js.timers.setTimeout
 
-import typings.node.{nodeColonfsMod, pathMod}
+import typings.node.{nodeColonfsMod, osMod, pathMod}
 import typings.vscode.mod as vscode
 import vscextension.io.fileIO
 import vscextension.io.process as nodeProcess
 import vscextension.facade.vscodeUtils.consoleLog
 
 class ClangdImportTest extends FunSuite {
+  private val clangdExtensionId = "llvm-vs-code-extensions.vscode-clangd"
+
   test("normalizes compilation commands and adds uncovered project files") {
     val projectDir = "/tmp/pio-clangd-fixture"
     val sourceFile = pathMod.join(projectDir, "src", "main.cpp")
@@ -127,6 +130,87 @@ class ClangdImportTest extends FunSuite {
     }
   }
 
+  test("provides go to definition through the clangd VS Code extension") {
+    val clangdExtension =
+      vscode.extensions.getExtension[js.Any](clangdExtensionId).toOption
+
+    if (clangdExtension.isEmpty) {
+      consoleLog(s"Skipped clangd navigation test: $clangdExtensionId is not installed.")
+      Future.successful(())
+    } else if (!clangdExistsOnPath) {
+      consoleLog("Skipped clangd navigation test: clangd was not found on PATH.")
+      Future.successful(())
+    } else {
+      val projectDir =
+        nodeColonfsMod
+          .mkdtempSync(pathMod.join(osMod.tmpdir(), "pio-scala-clangd-vscode-"))
+          .toString
+      val includeDir = pathMod.join(projectDir, "include")
+      val sourceDir = pathMod.join(projectDir, "src")
+      nodeColonfsMod.mkdirSync(includeDir)
+      nodeColonfsMod.mkdirSync(sourceDir)
+      nodeColonfsMod.writeFileSync(
+        pathMod.join(projectDir, "platformio.ini"),
+        """[env:blackpill_f401ce]
+platform = ststm32
+board = blackpill_f401ce
+framework = arduino
+"""
+      )
+      val headerPath = pathMod.join(includeDir, "pio_scala_clangd_target.hpp")
+      val sourcePath = pathMod.join(sourceDir, "main.cpp")
+      nodeColonfsMod.writeFileSync(
+        headerPath,
+        "inline int pioScalaClangdTarget() { return 42; }\n"
+      )
+      nodeColonfsMod.writeFileSync(
+        sourcePath,
+        """#include "pio_scala_clangd_target.hpp"
+int pioScalaClangdUse() { return pioScalaClangdTarget(); }
+"""
+      )
+
+      val previousArguments = clangdWorkspaceArguments
+      val work =
+        clangdExtension.get
+          .activate()
+          .toFuture
+          .flatMap(_ => pioClangd.prepareDatabase(projectDir, "blackpill_f401ce"))
+          .flatMap { report =>
+            pioClangd.configureClangd(report).flatMap { _ =>
+              vscode.workspace
+                .openTextDocument(vscode.Uri.file(sourcePath))
+                .toFuture
+                .flatMap { document =>
+                  vscode.window.showTextDocument(document).toFuture.flatMap { _ =>
+                    val identifier = "pioScalaClangdTarget"
+                    val position =
+                      document.positionAt(document.getText().lastIndexOf(identifier))
+                    waitForDefinition(document.uri, position, attemptsRemaining = 60).map {
+                      locations =>
+                        assert(
+                          locations.nonEmpty,
+                          "clangd did not return a definition location for pioScalaClangdTarget"
+                        )
+                        val location = locations(0)
+                        val targetUri =
+                          if (js.typeOf(location.selectDynamic("targetUri")) != "undefined")
+                            location.selectDynamic("targetUri")
+                          else location.selectDynamic("uri")
+                        assertEquals(
+                          pathMod.normalize(targetUri.selectDynamic("fsPath").asInstanceOf[String]),
+                          pathMod.normalize(headerPath)
+                        )
+                    }
+                  }
+                }
+            }
+          }
+
+      withCleanup(work, projectDir, previousArguments)
+    }
+  }
+
   private def runClangdCheck(
       projectDir: String,
       report: pioClangd.ImportReport
@@ -157,6 +241,92 @@ class ClangdImportTest extends FunSuite {
     )
     completed.future
   }
+
+  private def waitForDefinition(
+      uri: vscode.Uri,
+      position: vscode.Position,
+      attemptsRemaining: Int
+  ): Future[js.Array[js.Dynamic]] =
+    vscode.commands
+      .executeCommand[js.Array[js.Dynamic]](
+        "vscode.executeDefinitionProvider",
+        uri,
+        position
+      )
+      .toFuture
+      .flatMap { locations =>
+        if (locations.nonEmpty || attemptsRemaining == 0) Future.successful(locations)
+        else {
+          val delay = Promise[Unit]()
+          setTimeout(100)(delay.trySuccess(()))
+          delay.future.flatMap(_ => waitForDefinition(uri, position, attemptsRemaining - 1))
+        }
+      }
+
+  private def clangdWorkspaceArguments: Option[Seq[String]] = {
+    val config = vscode.workspace.getConfiguration("clangd").asInstanceOf[js.Dynamic]
+    val inspection = config.applyDynamic("inspect")("arguments")
+    val workspaceValue = inspection.selectDynamic("workspaceValue")
+    if (js.typeOf(workspaceValue) == "undefined") None
+    else Some(workspaceValue.asInstanceOf[js.Array[String]].iterator.toSeq)
+  }
+
+  private def withCleanup(
+      work: Future[Unit],
+      projectDir: String,
+      previousArguments: Option[Seq[String]]
+  ): Future[Unit] =
+    work.transformWith {
+      case scala.util.Success(_)     => cleanup(projectDir, previousArguments)
+      case scala.util.Failure(error) =>
+        cleanup(projectDir, previousArguments)
+          .transformWith(_ => Future.failed(error))
+    }
+
+  private def cleanup(
+      projectDir: String,
+      previousArguments: Option[Seq[String]]
+  ): Future[Unit] =
+    restoreClangdWorkspaceArguments(previousArguments).transformWith {
+      case scala.util.Success(_) =>
+        Future {
+          removeTemporaryProject(projectDir)
+        }
+      case scala.util.Failure(error) =>
+        removeTemporaryProject(projectDir)
+        Future.failed(error)
+    }
+
+  private def restoreClangdWorkspaceArguments(
+      previousArguments: Option[Seq[String]]
+  ): Future[Unit] = {
+    val config = vscode.workspace.getConfiguration("clangd").asInstanceOf[js.Dynamic]
+    val value: js.Any =
+      previousArguments
+        .map(_.toJSArray.asInstanceOf[js.Any])
+        .getOrElse(js.undefined.asInstanceOf[js.Any])
+    config
+      .applyDynamic("update")(
+        "arguments",
+        value,
+        vscode.ConfigurationTarget.Workspace
+      )
+      .asInstanceOf[js.Promise[js.Any]]
+      .toFuture
+      .map(_ => ())
+  }
+
+  private def removeTemporaryProject(projectDir: String): Unit =
+    nodeColonfsMod.lstatSync(projectDir).toOption.foreach { stat =>
+      if (stat.isDirectory()) {
+        nodeColonfsMod
+          .readdirSync(projectDir)
+          .asInstanceOf[js.Array[String]]
+          .iterator
+          .foreach(name => removeTemporaryProject(pathMod.join(projectDir, name)))
+        nodeColonfsMod.rmdirSync(projectDir)
+      } else nodeColonfsMod.unlinkSync(projectDir)
+    }
 
   private def clangdExistsOnPath: Boolean = {
     val process = js.Dynamic.global.process

@@ -183,7 +183,7 @@ object pioClangd {
     completed.future.andThen { case _ => cancellationSubscription.dispose() }
   }
 
-  private def configureClangd(report: ImportReport): Future[Unit] =
+  private[vscextension] def configureClangd(report: ImportReport): Future[Unit] =
     vscode.extensions.getExtension[js.Any](clangdExtensionId).toOption match {
       case None =>
         vscode.window.showErrorMessage(
