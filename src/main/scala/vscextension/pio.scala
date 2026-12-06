@@ -33,33 +33,58 @@ object pio {
     val projectDir: String = js.native
     val environment: String = js.native
   }
+  object UploadFSReq {
+    def apply(projectDir: String, environment: String): UploadFSReq = {
+      js.Dynamic
+        .literal(
+          projectDir = projectDir,
+          environment = environment
+        )
+        .asInstanceOf[UploadFSReq]
+    }
+  }
 
   @js.native
   trait UploadAndMonitorReq extends js.Object {
     val projectDir: String = js.native
     val environment: String = js.native
   }
+  object UploadAndMonitorReq {
+    def apply(projectDir: String, environment: String): UploadAndMonitorReq = {
+      js.Dynamic
+        .literal(
+          projectDir = projectDir,
+          environment = environment
+        )
+        .asInstanceOf[UploadAndMonitorReq]
+    }
+  }
 
   val uploadCommand = pioCommands.uploadFilesystemImage
-  private val uploadTaskType = "pio-scala-upload-filesystem"
 
-  val (uploadAndMonitorCommand, uploadAndMonitorTask) =
-    (pioCommands.uploadAndMonitor, "pio-scala-upload-monitor")
-
-  // val uploadAndMonitorTask = "pio-scala-upload-monitor"
-
-  def taskPioFilesystem(
+  /** Creates a VS Code task for building or writing the filesystem image based on the specified
+    * parameters.
+    *
+    * @param projectDir
+    * @param environment
+    * @param isBuildOrWrite
+    *   true if the task is for building the filesystem image, false if for writing it
+    * @return
+    */
+  def pioFilesystemTask(
       projectDir: String,
       environment: String,
-      target: String
+      isBuildOrWrite: Boolean
   ): vscode.Task = {
-    val taskName =
-      if (target == "buildfs") s"Build Filesystem: $environment"
-      else s"Write Filesystem: $environment"
+    val target =
+      if (isBuildOrWrite)
+      then "buildfs"
+      else "uploadfs"
+
     new vscode.Task(
-      taskDefinition = vscode.TaskDefinition(uploadTaskType),
+      taskDefinition = vscode.TaskDefinition("pio-scala-upload-filesystem"),
       scope = vscode.TaskScope.Workspace,
-      name = taskName,
+      name = s"buildOrWrite: $isBuildOrWrite",
       source = "pio-scala",
       execution = runPio(
         Seq("run", "--environment", environment, "--target", target),
@@ -68,11 +93,16 @@ object pio {
     )
   }
 
-  /* platformio run --target upload --target monitor
-   */
-  private def taskPioUpload(projectDir: String, environment: String): vscode.Task =
+  /** Creates a VS Code task for uploading and monitoring the firmware.
+    *
+    * @param projectDir
+    * @param environment
+    * @return
+    */
+  private def pioUploadTask(projectDir: String, environment: String): vscode.Task =
+    /* platformio run --target upload --target monitor */
     new vscode.Task(
-      taskDefinition = vscode.TaskDefinition(uploadAndMonitorTask),
+      taskDefinition = vscode.TaskDefinition("pio-scala-upload-monitor"),
       scope = vscode.TaskScope.Workspace,
       name = s"Upload: $environment",
       source = "pio-scala",
@@ -89,8 +119,8 @@ object pio {
   def uploadFSCommand(argument: Any): Unit = {
     val request = argument.asInstanceOf[UploadFSReq]
     val tasks = Seq(
-      taskPioFilesystem(request.projectDir, request.environment, "buildfs"),
-      taskPioFilesystem(request.projectDir, request.environment, "uploadfs")
+      pioFilesystemTask(request.projectDir, request.environment, isBuildOrWrite = true),
+      pioFilesystemTask(request.projectDir, request.environment, isBuildOrWrite = false)
     )
 
     pioTasks
@@ -111,9 +141,14 @@ object pio {
       }
   }
 
+  /** command to upload and monitor the firmware
+    *
+    * Uploads and monitors the firmware for the specified project and environment.
+    */
   def uploadAndMonitor(argument: Any): Unit = {
     val request = argument.asInstanceOf[UploadAndMonitorReq]
-    val uploadTask = taskPioUpload(request.projectDir, request.environment)
+    val uploadTask =
+      pioUploadTask(request.projectDir, request.environment)
 
     pioTasks
       .runWithProgress(uploadTask)

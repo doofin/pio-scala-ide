@@ -41,43 +41,53 @@ object pioCodeLenses {
       vscode.languages.registerCodeLensProvider(selector, provider),
       vscode.commands.registerCommand(
         uploadCommand,
-        argument => uploadFSCommand(argument)
+        uploadFSCommand _
       ),
       vscode.commands.registerCommand(
-        uploadAndMonitorCommand,
-        argument => uploadAndMonitor(argument)
+        pioCommands.uploadAndMonitor,
+        uploadAndMonitor _
       )
     )
   }
 
+  /** Generates code lenses for the given PlatformIO INI document.
+    *
+    * @param text
+    * @param lineCount
+    * @param projectDir
+    * @return
+    */
   private def docsToLenses(
       text: String,
       lineCount: Int,
       projectDir: String
-  ): Seq[vscode.CodeLens] =
-    PioIniParser
-      .parseToSection(text)
-      .filter(_.name.startsWith("env:"))
-      .flatMap { section =>
-        val environment = section.name.stripPrefix("env:")
-        val endPosition =
-          if (section.endLineEx < lineCount) {
-            new vscode.Position(section.endLineEx, 0)
-          } else {
-            val lastLine = lineCount - 1
-            new vscode.Position(lastLine, 0)
-          }
-        val range = new vscode.Range(
-          new vscode.Position(section.startLine, 0),
-          endPosition
-        )
-        val fsRequest = js.Dynamic
-          .literal(projectDir = projectDir, environment = environment)
-          .asInstanceOf[UploadFSReq]
-        val uploadRequest = js.Dynamic
-          .literal(projectDir = projectDir, environment = environment)
-          .asInstanceOf[UploadAndMonitorReq]
+  ): Seq[vscode.CodeLens] = {
+    val envSections =
+      PioIniParser
+        .parseToSection(text)
+        .filter(_.name.startsWith("env:"))
 
+    val envRanges =
+      envSections
+        .map { section =>
+          val environment = section.name.stripPrefix("env:")
+          val endPosition =
+            if (section.endLineEx < lineCount) {
+              new vscode.Position(section.endLineEx, 0)
+            } else {
+              val lastLine = lineCount - 1
+              new vscode.Position(lastLine, 0)
+            }
+          (
+            environment,
+            new vscode.Range(
+              new vscode.Position(section.startLine, 0),
+              endPosition
+            )
+          )
+        }
+    envRanges
+      .flatMap { case (environment, range) =>
         Seq(
           new vscode.CodeLens(
             range,
@@ -86,18 +96,19 @@ object pioCodeLenses {
                 title = "Build & Write FS",
                 command = uploadCommand
               )
-              .setArguments(js.Array(fsRequest))
+              .setArguments(js.Array(UploadFSReq(projectDir, environment)))
           ),
           new vscode.CodeLens(
             range,
             vscode
               .Command(
                 title = "Upload & Monitor",
-                command = uploadAndMonitorCommand
+                command = pioCommands.uploadAndMonitor
               )
-              .setArguments(js.Array(uploadRequest))
+              .setArguments(js.Array(UploadAndMonitorReq(projectDir, environment)))
           )
         )
       }
+  }
 
 }
