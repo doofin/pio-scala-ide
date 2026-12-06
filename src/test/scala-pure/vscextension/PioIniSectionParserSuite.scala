@@ -36,4 +36,31 @@ key = value
 
     assertEquals(PioIniParser.parseToSection(text), Seq.empty)
   }
+
+  test("reads and updates default environments in the platformio section") {
+    val text = """[platformio]
+default_envs = first, second ; keep comment
+
+[env:first]
+platform = ststm32
+
+[env:second]
+platform = ststm32
+"""
+
+    assertEquals(PioIniParser.environments(text), Seq("first", "second"))
+    assertEquals(PioIniParser.defaultEnvironments(text), Seq("first", "second"))
+
+    val updated = PioIniParser.setDefaultEnvironment(text, "second")
+
+    assert(updated.contains("default_envs = second ; keep comment"))
+    assertEquals(PioIniParser.defaultEnvironments(updated), Seq("second"))
+  }
+
+  test("adds the platformio section and default when missing") {
+    val updated = PioIniParser.setDefaultEnvironment("[env:board]\n", "board")
+
+    assert(updated.contains("[platformio]\ndefault_envs = board"))
+    assertEquals(PioIniParser.defaultEnvironments(updated), Seq("board"))
+  }
 }

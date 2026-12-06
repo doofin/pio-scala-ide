@@ -28,7 +28,7 @@ principles:
 - [x] make `scala-pure` a separate sbt project under `src/main/scala-pure`; its parser tests pass with `sbt test`.
 - write filesystem: shall we build the filesystem first and then write the filesystem?
 - [x] add `buildfs` before `uploadfs` and change the code lens to **Build & Write FS**.
-- add a status bar item on the bottom right "pioScala: current default environment" and when clicked, show a quick pick to change the default environment(which updates platformio.ini)
+- [x] add a bottom-right status bar item showing `pioScala: <current default environment>`; clicking it lets users choose an environment and updates `platformio.ini`.
 
 3rd step:
 - expand/shrink selection for platformio.ini file(port the parser from the old project?)

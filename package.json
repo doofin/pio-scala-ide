@@ -43,6 +43,11 @@
                 "command": "pio-scala.buildProject",
                 "title": "Build PlatformIO Project",
                 "category": "pio-scala"
+            },
+            {
+                "command": "pio-scala.selectDefaultEnvironment",
+                "title": "Select Default PlatformIO Environment",
+                "category": "pio-scala"
             }
         ],
         "taskDefinitions": [

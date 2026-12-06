@@ -2,7 +2,6 @@ package vscextension
 
 import scala.scalajs.js
 import typings.vscode.mod as vscode
-import vscextension.facade.vscodeUtils.consoleLog
 
 import IntegrationTestMain.extension
 
@@ -24,6 +23,10 @@ object pioBuildTest {
                 assert(
                   commands.contains("pio-scala.buildProject"),
                   "pio-scala.buildProject is not registered"
+                )
+                assert(
+                  commands.contains("pio-scala.selectDefaultEnvironment"),
+                  "pio-scala.selectDefaultEnvironment is not registered"
                 )
               })
           )
