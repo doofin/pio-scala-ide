@@ -21,10 +21,10 @@ object extensionMain {
     pioCodeLenses.register(context)
 
     // show the current language of the document
-    documentProps.showProps
+    // documentProps.showProps
 
     // register inline completions like github copilot
-    inlineCompletions.registerInlineCompletions()
+    // inlineCompletions.registerInlineCompletions()
 
     // quick pick palette, like command palette
     // quickPick.showQuickPick()
@@ -33,16 +33,10 @@ object extensionMain {
     CodeActions.registerCodeActions(context)
 
     // semantic syntax highlighting for TODO markers in Scala files
-    SyntaxHighlighting.register(context)
-
-    vscode.workspace.rootPath.foreach { projectRoot =>
-      io.fileIO.createFile(projectRoot)
-      val cfg = io.config.loadConfig(projectRoot + "/.vscode/settings.json")
-      showMessageAndLog(s"config loaded: $cfg")
-    }
+    // SyntaxHighlighting.register(context)
 
     // language server client sample
-    lsp.start(context)
+    // lsp.start(context)
 
     // webview
     // webview.showWebviewPanel()
@@ -50,6 +44,14 @@ object extensionMain {
     // show an icon in the status bar at the bottom
     statusBar.createStatusBarItem(context)
 
+  }
+
+  def createConfig = {
+    vscode.workspace.rootPath.foreach { projectRoot =>
+      io.fileIO.createFile(projectRoot)
+      val cfg = io.config.loadConfig(projectRoot + "/.vscode/settings.json")
+      showMessageAndLog(s"config loaded: $cfg")
+    }
   }
 
 }

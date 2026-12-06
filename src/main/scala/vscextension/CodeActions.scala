@@ -56,7 +56,11 @@ object CodeActions {
     showMessageAndLog("registered code actions")
   }
 
-  def createCodeAction(document: vscode.TextDocument, range: vscode.Selection, context: vscode.CodeActionContext) = {
+  def createCodeAction(
+      document: vscode.TextDocument,
+      range: vscode.Selection,
+      context: vscode.CodeActionContext
+  ) = {
 
     // create quick fix action item
     val codeActionFix1 =
