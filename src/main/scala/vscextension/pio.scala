@@ -99,7 +99,10 @@ object pio {
     * @param environment
     * @return
     */
-  private def pioUploadTask(projectDir: String, environment: String): vscode.Task =
+  private[vscextension] def pioUploadTask(
+      projectDir: String,
+      environment: String
+  ): vscode.Task =
     /* platformio run --target upload --target monitor */
     new vscode.Task(
       taskDefinition = vscode.TaskDefinition("pio-scala-upload-monitor"),
@@ -109,7 +112,8 @@ object pio {
       execution = runPio(
         Seq("run", "--environment", environment, "--target", "upload", "--target", "monitor"),
         projectDir
-      )
+      ),
+      problemMatchers = js.Array(pioTasks.gccProblemMatcher)
     )
 
   /** vsc command to upload the filesystem image
@@ -151,7 +155,7 @@ object pio {
       pioUploadTask(request.projectDir, request.environment)
 
     pioTasks
-      .runWithProgress(uploadTask)
+      .runWithProgressAndFocusFirstError(uploadTask, request.projectDir)
       .map { result =>
         result.exitCode.toOption match {
           case Some(0) =>

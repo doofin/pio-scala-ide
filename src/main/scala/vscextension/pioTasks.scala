@@ -5,8 +5,9 @@ import scala.concurrent.Promise
 import scala.concurrent.ExecutionContext.Implicits.global
 import scala.scalajs.js
 import scala.scalajs.js.JSConverters.*
+import scala.scalajs.js.timers.setTimeout
 
-import typings.node.pathMod
+import typings.node.{nodeColonfsMod, pathMod}
 import typings.vscode.mod as vscode
 import vscextension.facade.vscodeUtils
 
@@ -14,7 +15,7 @@ object pioTasks {
   private val taskType = "pio-scala-build"
 
   // this refers to the problem matcher in package.json
-  private val problemMatcher = "$pio-scala-gcc"
+  val gccProblemMatcher = "$pio-scala-gcc"
 
   /** creates a pio run task for the specified project directory
     *
@@ -30,7 +31,7 @@ object pioTasks {
       name = s"Build PlatformIO Project: ${pathMod.basename(projectDir)}",
       source = "pio-scala",
       execution = pio.runPio(Seq("run"), projectDir),
-      problemMatchers = js.Array(problemMatcher)
+      problemMatchers = js.Array(gccProblemMatcher)
     )
 
   def run(projectDir: String): Unit = {
@@ -44,6 +45,21 @@ object pioTasks {
   def runWithProgress(task: vscode.Task): Future[vscode.TaskProcessEndEvent] = {
     runTasksWithProgress(Seq(task), task.name).map(_.head)
   }
+
+  def runWithProgressAndFocusFirstError(
+      task: vscode.Task,
+      projectDir: String
+  ): Future[vscode.TaskProcessEndEvent] =
+    runWithProgress(task).flatMap { result =>
+      val waitForDiagnostics =
+        if (result.exitCode.toOption.exists(_ != 0))
+          waitForProjectErrors(projectDir, attemptsRemaining = 40)
+        else Future.successful(())
+
+      waitForDiagnostics
+        .flatMap(_ => focusFirstError(projectDir))
+        .map(_ => result)
+    }
 
   def runTasksWithProgress(
       tasks: Seq[vscode.Task],
@@ -129,8 +145,7 @@ object pioTasks {
       task: vscode.Task,
       projectDir: String
   ): Future[Unit] =
-    runWithProgress(task)
-      .flatMap(_ => focusFirstError(projectDir))
+    runWithProgressAndFocusFirstError(task, projectDir).map(_ => ())
 
   /** Focuses the first compiler error in the given PlatformIO project.
     *
@@ -191,21 +206,50 @@ object pioTasks {
     val projectErrors =
       diags.flatMap { entry =>
         val (uri, diagnostics) = (entry._1, entry._2)
-        val relativePath = pathMod.relative(projectDir, uri.fsPath)
-        val isInProject =
-          !pathMod.isAbsolute(relativePath) &&
-            relativePath != ".." &&
-            !relativePath.startsWith(s"..${pathMod.sep}")
-
-        diagnostics.toSeq
-          .filter { diagnostic =>
-            diagnostic.severity == vscode.DiagnosticSeverity.Error &&
-            diagnostic.source.toOption.contains("pio-scala") &&
-            isInProject
-          }
-          .map(uri -> _)
+        resolveProjectUri(uri, projectDir).toSeq.flatMap { projectUri =>
+          diagnostics.toSeq
+            .filter { diagnostic =>
+              diagnostic.severity == vscode.DiagnosticSeverity.Error &&
+                diagnostic.source.toOption.contains("pio-scala")
+            }
+            .map(projectUri -> _)
+        }
       }
 
     projectErrors
   }
+
+  private def resolveProjectUri(
+      uri: vscode.Uri,
+      projectDir: String
+  ): Option[vscode.Uri] = {
+    val projectRelativePath = pathMod.relative(projectDir, uri.fsPath)
+    if (isContainedPath(projectRelativePath))
+      Some(uri)
+    else {
+      vscode.workspace.rootPath.toOption
+        .map(rootPath => pathMod.relative(rootPath, uri.fsPath))
+        .filter(isContainedPath)
+        .map(pathMod.join(projectDir, _))
+        .filter(nodeColonfsMod.existsSync)
+        .map(vscode.Uri.file)
+    }
+  }
+
+  private def isContainedPath(relativePath: String): Boolean =
+    !pathMod.isAbsolute(relativePath) &&
+      relativePath != ".." &&
+      !relativePath.startsWith(s"..${pathMod.sep}")
+
+  private def waitForProjectErrors(
+      projectDir: String,
+      attemptsRemaining: Int
+  ): Future[Unit] =
+    if (getErrors(projectDir).nonEmpty || attemptsRemaining == 0)
+      Future.successful(())
+    else {
+      val delay = Promise[Unit]()
+      setTimeout(50)(delay.trySuccess(()))
+      delay.future.flatMap(_ => waitForProjectErrors(projectDir, attemptsRemaining - 1))
+    }
 }

@@ -33,7 +33,10 @@ principles:
 - [x] make the Mocha facade more complete with assertions, etc, and use mocha for integration test of pioDiagnostics
 - [x] add a code lens "upload & monitor" for sections starting with [env:...] in platformio.ini
 - [x] add an button "open platformio.ini" at the top of the quick pick(triggered by the status bar item)
-- let upload & monitor also jump to the error location in the source file
+- [x] let upload & monitor also jump to the error location in the source file
+- DiagnosticCollection + Custom Execution / Output Parsing (Most Flexible)
+
+- Instead of relying on VS Code's regex matcher, create a vscode.DiagnosticCollection, run your command (or hook into CustomExecution), parse stdout/stderr with your own Scala regexes, and push vscode.Diagnostic objects directly to the Problems panel.
 
 3rd step:
 - expand/shrink selection for platformio.ini file(port the parser from the old project?)

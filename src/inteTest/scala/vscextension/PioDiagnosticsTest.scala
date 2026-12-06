@@ -7,7 +7,7 @@ import scala.scalajs.js
 import scala.scalajs.js.JSConverters.*
 import scala.scalajs.js.timers.setTimeout
 
-import typings.node.pathMod
+import typings.node.{nodeColonfsMod, pathMod}
 import typings.vscode.mod as vscode
 import munit.FunSuite
 
@@ -55,6 +55,44 @@ object PioDiagnosticsTest {
 
   def register(): Unit =
     suite("pio diagnostics integration suite") { () =>
+      test("focuses upload errors at the reported source location") { () =>
+        val workspaceRoot = vscode.workspace.rootPath.get
+        val tempDirectory =
+          nodeColonfsMod
+            .mkdtempSync(pathMod.join(workspaceRoot, ".pio-scala-upload-error-"))
+            .toString
+        val sourceDirectory = pathMod.join(tempDirectory, "src")
+        nodeColonfsMod.mkdirSync(sourceDirectory)
+        val sourcePath = pathMod.join(sourceDirectory, "main.cpp")
+        nodeColonfsMod.writeFileSync(sourcePath, "int main() {}\n")
+
+        val task = pio.pioUploadTask(tempDirectory, "test")
+        task.execution = new vscode.ProcessExecution(
+          "node",
+          js.Array(
+            "-e",
+            "console.log('src/main.cpp:2:3: error: synthetic upload failure'); process.exitCode = 1"
+          ),
+          vscode.ProcessExecutionOptions().setCwd(tempDirectory)
+        )
+
+        pioTasks
+          .runWithProgressAndFocusFirstError(task, tempDirectory)
+          .map { _ =>
+            val editor = vscode.window.activeTextEditor.toOption
+            assert(editor.isDefined, "expected the compiler error file to open")
+            assertEquals(editor.get.document.uri.fsPath, sourcePath)
+            assertEquals(editor.get.selection.start.line.toInt, 1)
+            assertEquals(editor.get.selection.start.character.toInt, 2)
+          }
+          .andThen { case _ =>
+            nodeColonfsMod.unlinkSync(sourcePath)
+            nodeColonfsMod.rmdirSync(sourceDirectory)
+            nodeColonfsMod.rmdirSync(tempDirectory)
+          }
+          .toJSPromise
+      }
+
       test("publishes the PlatformIO compiler error at its source location") { () =>
         val projectDir =
           pathMod.join(
