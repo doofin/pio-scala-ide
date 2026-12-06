@@ -42,6 +42,10 @@ object pioCodeLenses {
       vscode.commands.registerCommand(
         uploadCommand,
         argument => uploadFSCommand(argument)
+      ),
+      vscode.commands.registerCommand(
+        uploadAndMonitorCommand,
+        argument => uploadAndMonitor(argument)
       )
     )
   }
@@ -54,7 +58,7 @@ object pioCodeLenses {
     PioIniParser
       .parseToSection(text)
       .filter(_.name.startsWith("env:"))
-      .map { section =>
+      .flatMap { section =>
         val environment = section.name.stripPrefix("env:")
         val endPosition =
           if (section.endLineEx < lineCount) {
@@ -67,18 +71,32 @@ object pioCodeLenses {
           new vscode.Position(section.startLine, 0),
           endPosition
         )
-        val request = js.Dynamic
+        val fsRequest = js.Dynamic
           .literal(projectDir = projectDir, environment = environment)
           .asInstanceOf[UploadFSReq]
+        val uploadRequest = js.Dynamic
+          .literal(projectDir = projectDir, environment = environment)
+          .asInstanceOf[UploadAndMonitorReq]
 
-        new vscode.CodeLens(
-          range,
-          vscode
-            .Command(
-              title = "Build & Write FS",
-              command = uploadCommand
-            )
-            .setArguments(js.Array(request))
+        Seq(
+          new vscode.CodeLens(
+            range,
+            vscode
+              .Command(
+                title = "Build & Write FS",
+                command = uploadCommand
+              )
+              .setArguments(js.Array(fsRequest))
+          ),
+          new vscode.CodeLens(
+            range,
+            vscode
+              .Command(
+                title = "Upload & Monitor",
+                command = uploadAndMonitorCommand
+              )
+              .setArguments(js.Array(uploadRequest))
+          )
         )
       }
 

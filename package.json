@@ -60,6 +60,11 @@
                 "type": "pio-scala-upload-filesystem",
                 "required": [],
                 "properties": {}
+            },
+            {
+                "type": "pio-scala-upload-monitor",
+                "required": [],
+                "properties": {}
             }
         ],
         "problemMatchers": [

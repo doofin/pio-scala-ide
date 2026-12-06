@@ -2,6 +2,7 @@ package vscextension
 
 import scala.concurrent.ExecutionContext.Implicits.global
 import scala.concurrent.Future
+import scala.concurrent.Promise
 import scala.scalajs.js
 
 import typings.node.pathMod
@@ -12,6 +13,8 @@ object statusBar {
   private val commandId = pioCommands.selectDefaultEnvironment
   private val projectConfigGlob = "**/platformio.ini"
   private val ignoredPathsGlob = "**/{.git,node_modules,.pio}/**"
+  private val openConfigLabel = "Open platformio.ini"
+  private val openConfigDescription = "Open this project's PlatformIO configuration"
 
   private var statusItem: Option[vscode.StatusBarItem] = None
   private var selectedProject: Option[String] = None
@@ -46,43 +49,46 @@ object statusBar {
   }
 
   private def refreshStatus(): Unit =
-    findProjectDirs().map { projectDirs =>
-      val project =
-        selectedProject.filter(projectDirs.contains).orElse {
-          if (projectDirs.size == 1) Some(projectDirs.head) else None
-        }
-      selectedProject = project
-
-      project match {
-        case Some(projectDir) =>
-          readConfig(projectDir)
-            .map { document =>
-              val defaults = PioIniParser.defaultEnvironments(document.getText())
-              statusItem.foreach { item =>
-                val shown = if (defaults.isEmpty) "(not set)" else defaults.mkString(", ")
-                item.text = s"pioScala: $shown"
-                item.tooltip =
-                  s"Default environment for ${pathMod.basename(projectDir)}. Click to change."
-              }
-            }
-            .failed
-            .foreach { error =>
-              vscode.window.showErrorMessage(
-                s"pioScala: Could not read platformio.ini: $error"
-              )
-            }
-        case None =>
-          statusItem.foreach { item =>
-            item.text =
-              if (projectDirs.isEmpty) "pioScala: No project"
-              else "pioScala: Select project"
+    findProjectDirs()
+      .map { projectDirs =>
+        val project =
+          selectedProject.filter(projectDirs.contains).orElse {
+            if (projectDirs.size == 1) Some(projectDirs.head) else None
           }
+        selectedProject = project
+
+        project match {
+          case Some(projectDir) =>
+            readConfig(projectDir)
+              .map { document =>
+                val defaults = PioIniParser.defaultEnvironments(document.getText())
+                statusItem.foreach { item =>
+                  val shown = if (defaults.isEmpty) "(not set)" else defaults.mkString(", ")
+                  item.text = s"pioScala: $shown"
+                  item.tooltip =
+                    s"Default environment for ${pathMod.basename(projectDir)}. Click to change."
+                }
+              }
+              .failed
+              .foreach { error =>
+                vscode.window.showErrorMessage(
+                  s"pioScala: Could not read platformio.ini: $error"
+                )
+              }
+          case None =>
+            statusItem.foreach { item =>
+              item.text =
+                if (projectDirs.isEmpty) "pioScala: No project"
+                else "pioScala: Select project"
+            }
+        }
       }
-    }.failed.foreach { error =>
-      vscode.window.showErrorMessage(
-        s"pioScala: Could not find PlatformIO projects: $error"
-      )
-    }
+      .failed
+      .foreach { error =>
+        vscode.window.showErrorMessage(
+          s"pioScala: Could not find PlatformIO projects: $error"
+        )
+      }
 
   private def chooseDefaultEnvironment(): Unit =
     findProjectDirs()
@@ -124,27 +130,51 @@ object statusBar {
   private def chooseEnvironment(projectDir: String): Future[Unit] =
     readConfig(projectDir).flatMap { document =>
       val environments = PioIniParser.environments(document.getText())
-      if (environments.isEmpty) {
-        vscode.window.showErrorMessage(
-          s"pioScala: No [env:...] sections found in ${pathMod.join(projectDir, "platformio.ini")}."
-        )
-        Future.successful(())
-      } else {
-        vscode.window
-          .showQuickPick(
-            js.Array(environments*),
-            vscode
-              .QuickPickOptions()
-              .setTitle("Select default PlatformIO environment")
-              .setPlaceHolder("This updates default_envs in platformio.ini")
-          )
-          .toFuture
-          .flatMap {
-            case selected: String => updateDefaultEnvironment(document, selected, projectDir)
-            case _                => Future.successful(())
-          }
-      }
+      showEnvironmentPicker(environmentPickerItems(environments))
+        .flatMap {
+          case Some(item) if item.description.toOption.contains(openConfigDescription) =>
+            selectedProject = Some(projectDir)
+            refreshStatus()
+            vscode.window.showTextDocument(document).toFuture.map(_ => ())
+          case Some(item) =>
+            updateDefaultEnvironment(document, item.label, projectDir)
+          case None =>
+            Future.successful(())
+        }
     }
+
+  private def showEnvironmentPicker(
+      items: js.Array[vscode.QuickPickItem]
+  ): Future[Option[vscode.QuickPickItem]] = {
+    val picker = vscode.window.createQuickPick[vscode.QuickPickItem]()
+    picker.title = "Select default PlatformIO environment"
+    picker.placeholder = "Choose an environment or open platformio.ini"
+    picker.items = items
+
+    val result = Promise[Option[vscode.QuickPickItem]]()
+    picker.onDidAccept { _ =>
+      result.trySuccess(picker.selectedItems.iterator.toSeq.headOption)
+      picker.hide()
+    }
+    picker.onDidHide { _ =>
+      result.trySuccess(None)
+      picker.dispose()
+    }
+    picker.show()
+    result.future
+  }
+
+  private[vscextension] def environmentPickerItems(
+      environments: Seq[String]
+  ): js.Array[vscode.QuickPickItem] = {
+    val openConfig =
+      vscode.QuickPickItem(openConfigLabel).setDescription(openConfigDescription)
+    val environmentItems =
+      environments.map(environment => vscode.QuickPickItem(environment))
+    js.Array((openConfig +: environmentItems)*)
+  }
+
+  private[vscextension] def openConfigChoiceLabel: String = openConfigLabel
 
   private def updateDefaultEnvironment(
       document: vscode.TextDocument,

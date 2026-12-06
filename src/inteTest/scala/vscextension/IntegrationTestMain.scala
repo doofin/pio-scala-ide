@@ -21,6 +21,7 @@ object IntegrationTestMain {
     val munitSuites =
       Seq(
         new codeLensTest,
+        new StatusBarTest,
         new PioTaskProgressTest
       )
     munitSuites.foreach(execMunitTests)

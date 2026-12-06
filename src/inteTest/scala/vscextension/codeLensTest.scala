@@ -50,11 +50,25 @@ platform = ststm32
           .toFuture
       )
       .map { lenses =>
-        assertEquals(lenses.length, 2)
+        assertEquals(lenses.length, 4)
         val commands = lenses.iterator.map(_.selectDynamic("command")).toSeq
         assertEquals(
           commands.map(_.selectDynamic("title").asInstanceOf[String]),
-          Seq("Build & Write FS", "Build & Write FS")
+          Seq(
+            "Build & Write FS",
+            "Upload & Monitor",
+            "Build & Write FS",
+            "Upload & Monitor"
+          )
+        )
+        assertEquals(
+          commands.map(_.selectDynamic("command").asInstanceOf[String]),
+          Seq(
+            pioCommands.uploadFilesystemImage,
+            pioCommands.uploadAndMonitor,
+            pioCommands.uploadFilesystemImage,
+            pioCommands.uploadAndMonitor
+          )
         )
         val requests = commands.map { command =>
           command
@@ -63,11 +77,16 @@ platform = ststm32
         }
         assertEquals(
           requests.map(_.selectDynamic("environment").asInstanceOf[String]),
-          Seq("blackpill_f401ce", "second")
+          Seq(
+            "blackpill_f401ce",
+            "blackpill_f401ce",
+            "second",
+            "second"
+          )
         )
         assertEquals(
           requests.map(_.selectDynamic("projectDir").asInstanceOf[String]),
-          Seq(tempDirectory, tempDirectory)
+          Seq(tempDirectory, tempDirectory, tempDirectory, tempDirectory)
         )
       }
       .andThen { case _ =>
