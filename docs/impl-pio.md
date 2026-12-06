@@ -29,6 +29,7 @@ principles:
 - write filesystem: shall we build the filesystem first and then write the filesystem?
 - [x] add `buildfs` before `uploadfs` and change the code lens to **Build & Write FS**.
 - [x] add a bottom-right status bar item showing `pioScala: <current default environment>`; clicking it lets users choose an environment and updates `platformio.ini`.
+- is npm test ok? run `npm test` to see
 
 3rd step:
 - expand/shrink selection for platformio.ini file(port the parser from the old project?)

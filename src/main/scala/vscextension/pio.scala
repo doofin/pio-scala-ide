@@ -33,7 +33,7 @@ object pio {
     val environment: String = js.native
   }
 
-  val uploadCommand = "pio-scala.uploadFilesystemImage"
+  val uploadCommand = pioCommands.uploadFilesystemImage
   private val uploadTaskType = "pio-scala-upload-filesystem"
 
   def taskPioFilesystem(

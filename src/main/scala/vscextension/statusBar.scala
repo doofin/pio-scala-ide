@@ -9,7 +9,7 @@ import typings.vscode.mod as vscode
 import vscextension.facade.vscodeUtils.*
 
 object statusBar {
-  private val commandId = "pio-scala.selectDefaultEnvironment"
+  private val commandId = pioCommands.selectDefaultEnvironment
   private val projectConfigGlob = "**/platformio.ini"
   private val ignoredPathsGlob = "**/{.git,node_modules,.pio}/**"
 
