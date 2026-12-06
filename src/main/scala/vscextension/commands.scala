@@ -18,6 +18,10 @@ object commands {
     val cmds =
       Seq(
         (pioCommands.buildProject, (_: Any) => pioBuild.buildProject()),
+        (
+          pioCommands.importClangdCompilationDatabase,
+          (_: Any) => pioClangd.importCompilationDatabase()
+        ),
         ("extension.helloWorld", (arg: Any) => showHello(arg))
       )
 

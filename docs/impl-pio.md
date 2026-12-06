@@ -40,5 +40,18 @@ principles:
 
 3rd step:
 - expand/shrink selection for platformio.ini file(port the parser from the old project?)
-- investigate the clang-based tooling, which seems not well supported by the original pio extension
+
 - ok do it, remember to modularize the code
+- code style: avoid putting vars in objects; prefer using vals or class instances to manage state
+
+clang/clangd related:
+- investigate how to support clang to replace cpptools.does the original pio extension support it well?
+- estimate the effort 
+- note that actual compilation is done via pio, not clang. so clang/clangd would mainly be used for diagnostics and code navigation
+- don't calculate the time.think how to partition the work 
+- think about how to design the integration test for clang/clangd support. This is critical for AI to work on this feature.
+- consider first step of testing: let pio to generate the compilation database (compile_commands.json) and run clang/clangd with it to see if there are any issues. don't worry about full integration yet. remember modular code design. write a new documentation `clang-integration.md` for this purpose.
+- run some commands to test it
+- now, implement vsc command to trigger clang/clangd import of the compilation database. check the output in integration tests. remember to keep the code modular and maintainable. remember the information about the post processing of compilation database.
+- add integration test to invoke the clang/clangd for the generated compilation database
+- what's next? don't code yet

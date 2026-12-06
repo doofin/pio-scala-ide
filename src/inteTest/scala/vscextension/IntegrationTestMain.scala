@@ -24,17 +24,22 @@ object IntegrationTestMain {
         new StatusBarTest,
         new PioTaskProgressTest
       )
-    munitSuites.foreach(execMunitTests)
+    execMunitTests(munitSuites)
+
+    execMunitTests(Seq(new ClangdImportTest), "Clangd test")
   }
 
   /** Executes the given Munit test suite within a Mocha suite.
     *
     * @param munitSuite
     */
-  def execMunitTests(munitSuite: FunSuite): Unit = {
-    suite("Munit extension integration") { () =>
-      munitSuite.munitTests().foreach { t =>
-        test(t.name) { () =>
+  def execMunitTests(munitSuite: Seq[FunSuite], name: String = "Munit integration test"): Unit = {
+    suite(name) { () =>
+      val allMunitTests =
+        munitSuite.flatMap(_.munitTests())
+
+      allMunitTests.foreach { t =>
+        test("munit:" + t.name) { () =>
           t.body().map(_ => ()).toJSPromise
         }
       }

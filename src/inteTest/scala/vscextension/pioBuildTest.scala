@@ -28,6 +28,10 @@ object pioBuildTest {
                   commands.contains("pio-scala.selectDefaultEnvironment"),
                   "pio-scala.selectDefaultEnvironment is not registered"
                 )
+                Mocha.assert(
+                  commands.contains(pioCommands.importClangdCompilationDatabase),
+                  s"${pioCommands.importClangdCompilationDatabase} is not registered"
+                )
               })
           )
           .asInstanceOf[js.Thenable[Unit]]

@@ -45,6 +45,11 @@
                 "category": "pio-scala"
             },
             {
+                "command": "pio-scala.importClangdCompilationDatabase",
+                "title": "Prepare PlatformIO Compilation Database for clangd",
+                "category": "pio-scala"
+            },
+            {
                 "command": "pio-scala.selectDefaultEnvironment",
                 "title": "Select Default PlatformIO Environment",
                 "category": "pio-scala"
