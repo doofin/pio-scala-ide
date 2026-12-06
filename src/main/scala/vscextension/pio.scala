@@ -5,7 +5,6 @@ import typings.vscode.mod as vscode
 import scala.concurrent.ExecutionContext.Implicits.global
 import scala.concurrent.Future
 import scala.scalajs.js
-import scala.scalajs.js.JSConverters.*
 
 /** the wrapper for pio commands
   */
@@ -21,11 +20,7 @@ object pio {
     *   a ProcessExecution instance representing the PlatformIO command
     */
   def runPio(args: Seq[String], cwd: String) = {
-    new vscode.ProcessExecution(
-      "pio",
-      args.toJSArray,
-      vscode.ProcessExecutionOptions().setCwd(cwd)
-    )
+    pioTaskExecution.pio(args, cwd)
   }
 
   @js.native
@@ -112,8 +107,7 @@ object pio {
       execution = runPio(
         Seq("run", "--environment", environment, "--target", "upload", "--target", "monitor"),
         projectDir
-      ),
-      problemMatchers = js.Array(pioTasks.gccProblemMatcher)
+      )
     )
 
   /** vsc command to upload the filesystem image

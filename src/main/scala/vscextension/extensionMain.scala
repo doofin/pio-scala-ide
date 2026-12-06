@@ -14,6 +14,7 @@ object extensionMain {
   @JSExportTopLevel("activate") // Exports the function to javascript so that VSCode can load it
   def activate(context: vscode.ExtensionContext): Unit = {
     showMessageAndLog("congrats, your scala.js vscode extension is loaded")
+    pioDiagnostics.register(context)
 
     // register all commands
     commands.registerAllCommands(context)

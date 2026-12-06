@@ -67,13 +67,14 @@ object PioDiagnosticsTest {
         nodeColonfsMod.writeFileSync(sourcePath, "int main() {}\n")
 
         val task = pio.pioUploadTask(tempDirectory, "test")
-        task.execution = new vscode.ProcessExecution(
+        task.execution = pioTaskExecution.create(
           "node",
-          js.Array(
+          Seq(
             "-e",
             "console.log('src/main.cpp:2:3: error: synthetic upload failure'); process.exitCode = 1"
           ),
-          vscode.ProcessExecutionOptions().setCwd(tempDirectory)
+          tempDirectory,
+          tempDirectory
         )
 
         pioTasks

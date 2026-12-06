@@ -25,6 +25,7 @@ object process {
   @js.native
   trait ReadableStream extends js.Object {
     def on(event: String, listener: js.Function1[js.Any, Unit]): ReadableStream = js.native
+    def setEncoding(encoding: String): ReadableStream = js.native
   }
 
   @js.native

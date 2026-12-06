@@ -7,15 +7,12 @@ import scala.scalajs.js
 import scala.scalajs.js.JSConverters.*
 import scala.scalajs.js.timers.setTimeout
 
-import typings.node.{nodeColonfsMod, pathMod}
+import typings.node.pathMod
 import typings.vscode.mod as vscode
 import vscextension.facade.vscodeUtils
 
 object pioTasks {
   private val taskType = "pio-scala-build"
-
-  // this refers to the problem matcher in package.json
-  val gccProblemMatcher = "$pio-scala-gcc"
 
   /** creates a pio run task for the specified project directory
     *
@@ -30,8 +27,7 @@ object pioTasks {
       scope = vscode.TaskScope.Workspace,
       name = s"Build PlatformIO Project: ${pathMod.basename(projectDir)}",
       source = "pio-scala",
-      execution = pio.runPio(Seq("run"), projectDir),
-      problemMatchers = js.Array(gccProblemMatcher)
+      execution = pio.runPio(Seq("run"), projectDir)
     )
 
   def run(projectDir: String): Unit = {
@@ -201,45 +197,8 @@ object pioTasks {
     */
   private def getErrors(
       projectDir: String
-  ) = {
-    val diags = vscode.languages.getDiagnostics().toSeq
-    val projectErrors =
-      diags.flatMap { entry =>
-        val (uri, diagnostics) = (entry._1, entry._2)
-        resolveProjectUri(uri, projectDir).toSeq.flatMap { projectUri =>
-          diagnostics.toSeq
-            .filter { diagnostic =>
-              diagnostic.severity == vscode.DiagnosticSeverity.Error &&
-                diagnostic.source.toOption.contains("pio-scala")
-            }
-            .map(projectUri -> _)
-        }
-      }
-
-    projectErrors
-  }
-
-  private def resolveProjectUri(
-      uri: vscode.Uri,
-      projectDir: String
-  ): Option[vscode.Uri] = {
-    val projectRelativePath = pathMod.relative(projectDir, uri.fsPath)
-    if (isContainedPath(projectRelativePath))
-      Some(uri)
-    else {
-      vscode.workspace.rootPath.toOption
-        .map(rootPath => pathMod.relative(rootPath, uri.fsPath))
-        .filter(isContainedPath)
-        .map(pathMod.join(projectDir, _))
-        .filter(nodeColonfsMod.existsSync)
-        .map(vscode.Uri.file)
-    }
-  }
-
-  private def isContainedPath(relativePath: String): Boolean =
-    !pathMod.isAbsolute(relativePath) &&
-      relativePath != ".." &&
-      !relativePath.startsWith(s"..${pathMod.sep}")
+  ): Seq[(vscode.Uri, vscode.Diagnostic)] =
+    pioDiagnostics.errors(projectDir)
 
   private def waitForProjectErrors(
       projectDir: String,

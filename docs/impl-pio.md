@@ -40,4 +40,5 @@ principles:
 
 3rd step:
 - expand/shrink selection for platformio.ini file(port the parser from the old project?)
-- investigate the clang-based tooling, which seems not well supported.
+- investigate the clang-based tooling, which seems not well supported by the original pio extension
+- ok do it, remember to modularize the code
