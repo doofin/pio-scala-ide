@@ -46,6 +46,10 @@ principles:
 - ok do it, remember to modularize the code
 - code style: avoid putting vars in objects; prefer using vals or class instances to manage state
 - add a status bar item for upload & monitor for current default environment. use a down arrow icon.
+- add a sbt command `sbt i` to package extension and install. sth like sbt pkg; code --install-extension out/pio-scala-ide-0.0.1.vsix
+
+Implemented: `sbt i` runs the packaging task, derives the VSIX filename from `package.json`, and installs it using `code --install-extension`.
+- when exec upload & monitor, if the previous upload & monitor process is still running, terminate it first
 
 ## clang/clangd related:
 - investigate how to support clang to replace cpptools.does the original pio extension support it well?

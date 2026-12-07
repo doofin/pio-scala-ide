@@ -16,8 +16,18 @@ object pioEnvironment {
   val openConfigLabel = "Open platformio.ini"
   val openConfigDescription = "Open this project's PlatformIO configuration"
 
-  var statusItem: Option[vscode.StatusBarItem] = None
+  // mutable state for the status bar items and selected project
+  var currMainStatusItem: Option[vscode.StatusBarItem] = None
+  var currUploadMStatusItem: Option[vscode.StatusBarItem] = None
   var selectedProject: Option[String] = None
+
+  def getDefaultEnvironment(
+      defaults: Seq[String]
+  ): Option[String] =
+    defaults match {
+      case Seq(environment) => Some(environment)
+      case _                => None
+    }
 
   def createStatusBarItem(context: vscode.ExtensionContext): Unit = {
     val item = vscode.window.createStatusBarItem(
@@ -29,7 +39,7 @@ object pioEnvironment {
     item.tooltip = "change the pio default environment"
     item.command = commandId
     item.show()
-    statusItem = Some(item)
+    currMainStatusItem = Some(item)
 
     context.pushDisposable(item.asInstanceOf[vscode.Disposable])
     context.pushDisposable(
@@ -61,30 +71,35 @@ object pioEnvironment {
           case Some(projectDir) =>
             readConfig(projectDir)
               .map { document =>
-                val defaults = PioIniParser.defaultEnvironments(document.getText())
-                statusItem.foreach { item =>
+                val defaults =
+                  PioIniParser.defaultEnvironments(document.getText())
+                currMainStatusItem.foreach { item =>
                   val shown = if (defaults.isEmpty) "(not set)" else defaults.mkString(", ")
                   item.text = s"pioScala: $shown"
                   item.tooltip =
                     s"Default environment for ${pathMod.basename(projectDir)}. Click to change."
                 }
+                updateUploadMonitorStatus(projectDir, defaults)
               }
               .failed
               .foreach { error =>
+                currUploadMStatusItem.foreach(_.hide())
                 vscode.window.showErrorMessage(
                   s"pioScala: Could not read platformio.ini: $error"
                 )
               }
           case None =>
-            statusItem.foreach { item =>
+            currMainStatusItem.foreach { item =>
               item.text =
                 if (projectDirs.isEmpty) "pioScala: No project"
                 else "pioScala: Select project"
             }
+            currUploadMStatusItem.foreach(_.hide())
         }
       }
       .failed
       .foreach { error =>
+        currUploadMStatusItem.foreach(_.hide())
         vscode.window.showErrorMessage(
           s"pioScala: Could not find PlatformIO projects: $error"
         )
@@ -200,17 +215,46 @@ object pioEnvironment {
             Future.failed(new IllegalStateException("Could not save platformio.ini"))
           else {
             selectedProject = Some(projectDir)
-            statusItem.foreach { item =>
+            currMainStatusItem.foreach { item =>
               item.text = s"pioScala: $environment"
               item.tooltip =
                 s"Default environment for ${pathMod.basename(projectDir)}. Click to change."
             }
+            updateUploadMonitorStatus(projectDir, Seq(environment))
             Future.successful(())
           }
         }
       }
     }
   }
+
+  /** activate or update the upload & monitor status for the current project and default
+    * environments
+    *
+    * @param projectDir
+    * @param defaultEnvs
+    *   the sequence of default environments for the project
+    */
+  private def updateUploadMonitorStatus(
+      projectDir: String,
+      defaultEnvs: Seq[String]
+  ): Unit =
+    currUploadMStatusItem.foreach { item =>
+      defaultEnvs.headOption match {
+        case Some(environment) =>
+          item.text = "$(arrow-down)"
+          item.tooltip = s"Upload & monitor <$environment>"
+          item.command = vscode
+            .Command(
+              title = s"Upload & Monitor ($environment)",
+              command = pioCommands.uploadAndMonitor
+            )
+            .setArguments(js.Array(pio.UploadAndMonitorReq(projectDir, environment)))
+          item.show()
+        case None =>
+          item.hide()
+      }
+    }
 
   private def readConfig(projectDir: String): Future[vscode.TextDocument] =
     vscode.workspace

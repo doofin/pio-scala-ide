@@ -15,12 +15,14 @@ val vscNpmDependencies = Seq(
 lazy val launchVSCode = taskKey[Unit]("launch VS Code")
 lazy val prepareExtension = taskKey[Unit]("prepare extension output")
 lazy val packageVsix = taskKey[Unit]("package the extension as a VSIX")
+lazy val installVsix = taskKey[Unit]("package and install the extension in VS Code")
 
 addCommandAlias("compile", ";fastOptJS")
 addCommandAlias("dev", "~fastOptJS")
 addCommandAlias("fix", ";scalafixEnable;scalafixAll;")
 addCommandAlias("p", "publishLocal")
 addCommandAlias("pkg", "packageVsix")
+addCommandAlias("i", "installVsix")
 addCommandAlias("open", ";fastOptJS;prepareExtension;launchVSCode")
 
 lazy val scalaPure = project
@@ -75,6 +77,28 @@ lazy val root: Project = project
       if (exitCode != 0) {
         sys.error(s"Command failed ($exitCode): ${command.mkString(" ")}")
       }
+    },
+    installVsix := {
+      packageVsix.value
+      val base = baseDirectory.value
+      val output = base / extOutdir
+      val vsixFileName =
+        Process(
+          Seq(
+            "node",
+            "-p",
+            "require('./package.json').name + '-' + require('./package.json').version + '.vsix'"
+          ),
+          base
+        ).!!.trim
+      val vsix = output / vsixFileName
+      if (!vsix.isFile)
+        sys.error(s"Expected the VSIX package at ${vsix.getAbsolutePath}")
+
+      val command = Seq("code", "--install-extension", vsix.getAbsolutePath)
+      val exitCode = Process(command, base).!(streams.value.log)
+      if (exitCode != 0)
+        sys.error(s"Command failed ($exitCode): ${command.mkString(" ")}")
     },
     prepareExtension := {
       val extensionBundle = (Compile / fastOptJS).value.data

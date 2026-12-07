@@ -38,6 +38,11 @@ To create a `.vsix` package in `out/`:
 sbt pkg
 ```
 
+To package and install the extension in the currently selected VS Code instance:
+```bash
+sbt i
+```
+
 ## Testing
 For MUnit unit tests, use `sbt test`. For details on the Scala.js integration
 test setup, see [docs/test.md](./docs/test.md).

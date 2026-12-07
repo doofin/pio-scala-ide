@@ -22,9 +22,19 @@ object statusBar {
     item.tooltip = "change the pio default environment"
     item.command = commandId
     item.show()
-    statusItem = Some(item)
+    currMainStatusItem = Some(item)
 
     context.pushDisposable(item.asInstanceOf[vscode.Disposable])
+
+    val uploadMonitorItem = vscode.window.createStatusBarItem(
+      vscode.StatusBarAlignment.Right,
+      99
+    )
+    uploadMonitorItem.name = "upload & monitor"
+    uploadMonitorItem.hide()
+    currUploadMStatusItem = Some(uploadMonitorItem)
+    context.pushDisposable(uploadMonitorItem.asInstanceOf[vscode.Disposable])
+
     context.pushDisposable(
       vscode.commands.registerCommand(commandId, (_: Any) => chooseDefaultEnvironment())
     )

@@ -29,7 +29,7 @@ These are current capabilities, not a claim of feature parity:
 | Build command            | `pio-scala.buildProject` locates workspace `platformio.ini` files and runs `pio run` in a visible terminal.                                                                                                                                                                               |
 | `platformio.ini` outline | A document-symbol provider parses section headers and exposes them in VS Code's Outline view. The parser has MUnit coverage.                                                                                                                                                              |
 | Environment code lens    | Each `[env:...]` section gets a **Write Filesystem** lens. It runs `pio run --environment <env> --target uploadfs` as a VS Code process task, passing arguments separately rather than interpolating them into a shell command. An extension-host test checks the lens and its arguments. |
-| Packaging                | `sbt pkg` builds and stages the extension, then produces a VSIX under `out/`.                                                                                                                                                                                                             |
+| Packaging                | `sbt pkg` builds and stages the extension, then produces a VSIX under `out/`. `sbt i` packages it and installs the generated VSIX with the `code` CLI.                                                                                                                                   |
 
 ## Where to add value
 
