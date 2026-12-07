@@ -51,6 +51,8 @@ principles:
 Implemented: `sbt i` runs the packaging task, derives the VSIX filename from `package.json`, and installs it using `code --install-extension`.
 - when exec upload & monitor, if the previous upload & monitor process is still running, terminate it first
 
+Implemented: a new Upload & Monitor request terminates the tracked monitor task and waits for its process-end event before starting the next upload.
+
 ## clang/clangd related:
 - investigate how to support clang to replace cpptools.does the original pio extension support it well?
 - estimate the effort 
@@ -68,6 +70,8 @@ Arduino.h(189, 10): Error occurred here"
 - ok, try src-res/ESP32C3demo
 - clang/clangd integration: many errors with PowerManagement.hpp. investigate this
 - elaborate on your first option
+- find references seem to not work for like, namespace PowerManagement, with clang/clangd.
+
 
 ## other issues
 - UserSideException: `pio device monitor` requires an interactive terminal on stdin and cannot run with piped or redirected input. If you're scripting device I/O, talk to the serial port directly instead (e.g., with pyserial) rather than through `pio device monitor`.

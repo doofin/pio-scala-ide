@@ -6,6 +6,7 @@ import scala.concurrent.Promise
 import scala.scalajs.js
 import scala.scalajs.js.JSConverters.*
 import scala.scalajs.js.timers.setTimeout
+import scala.util.{Failure, Success}
 
 import typings.node.{nodeColonfsMod, osMod, pathMod}
 import typings.vscode.mod as vscode
@@ -64,6 +65,49 @@ class PioTaskProgressTest extends FunSuite {
       .andThen { case _ =>
         if (nodeColonfsMod.existsSync(ttyResultPath))
           nodeColonfsMod.unlinkSync(ttyResultPath)
+        nodeColonfsMod.rmdirSync(tempDirectory)
+      }
+  }
+
+  test("terminates the previous monitor before starting a replacement") {
+    val tempDirectory =
+      nodeColonfsMod
+        .mkdtempSync(pathMod.join(osMod.tmpdir(), "pio-scala-monitor-restart-"))
+        .toString
+    val controller = new PioMonitorTaskController()
+
+    def monitorTask(name: String): vscode.Task =
+      new vscode.Task(
+        taskDefinition = vscode.TaskDefinition("pio-scala-upload-monitor"),
+        scope = vscode.TaskScope.Workspace,
+        name = name,
+        source = "pio-scala-test",
+        execution = new vscode.ProcessExecution(
+          "node",
+          js.Array("-e", "setInterval(() => {}, 1000)"),
+          vscode.ProcessExecutionOptions().setCwd(tempDirectory)
+        )
+      )
+
+    val first = monitorTask("pio-scala first monitor test")
+    val replacement = monitorTask("pio-scala replacement monitor test")
+    val testResult =
+      controller.start(first).flatMap { _ =>
+        assert(vscode.tasks.taskExecutions.iterator.exists(_.task.name == first.name))
+        controller.start(replacement)
+      }.map { _ =>
+        val runningNames = vscode.tasks.taskExecutions.iterator.map(_.task.name).toSeq
+        assert(!runningNames.contains(first.name), "expected the prior monitor to stop")
+        assert(runningNames.contains(replacement.name), "expected the replacement monitor to run")
+      }
+
+    testResult
+      .transformWith {
+        case Success(_) => controller.terminateRunning()
+        case Failure(error) =>
+          controller.terminateRunning().flatMap(_ => Future.failed(error))
+      }
+      .andThen { case _ =>
         nodeColonfsMod.rmdirSync(tempDirectory)
       }
   }

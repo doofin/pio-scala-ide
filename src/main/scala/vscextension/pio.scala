@@ -4,11 +4,14 @@ import typings.vscode.mod as vscode
 
 import scala.concurrent.ExecutionContext.Implicits.global
 import scala.concurrent.Future
+import scala.concurrent.Promise
 import scala.scalajs.js
+import scala.scalajs.js.JSConverters.*
 
 /** the wrapper for pio commands
   */
 object pio {
+  private val monitorTaskController = new PioMonitorTaskController()
 
   /** Runs a PlatformIO command with the specified arguments and working directory.
     *
@@ -164,28 +167,28 @@ object pio {
       pioUploadTask(request.projectDir, request.environment)
 
     val uploadAndStartMonitor =
-      pioTasks
-      .runWithProgressAndFocusFirstError(uploadTask, request.projectDir)
-      .flatMap { result =>
-        result.exitCode.toOption match {
-          case Some(0) =>
-            vscode.tasks
-              .executeTask(pioMonitorTask(request.projectDir, request.environment))
-              .toFuture
-              .map { _ =>
-                vscode.window.showInformationMessage(
-                  s"Upload & Monitor: ${request.environment} upload succeeded; serial monitor started"
-                )
-                ()
-              }
-          case exitCode =>
-            val reason = exitCode.fold("no successful exit code")(code => s"exit code $code")
-            vscode.window.showErrorMessage(
-              s"Upload & Monitor: ${request.environment} upload failed ($reason)"
-            )
-            Future.successful(())
+      monitorTaskController
+        .terminateRunning()
+        .flatMap(_ => pioTasks.runWithProgressAndFocusFirstError(uploadTask, request.projectDir))
+        .flatMap { result =>
+          result.exitCode.toOption match {
+            case Some(0) =>
+              monitorTaskController
+                .start(pioMonitorTask(request.projectDir, request.environment))
+                .map { _ =>
+                  vscode.window.showInformationMessage(
+                    s"Upload & Monitor: ${request.environment} upload succeeded; serial monitor started"
+                  )
+                  ()
+                }
+            case exitCode =>
+              val reason = exitCode.fold("no successful exit code")(code => s"exit code $code")
+              vscode.window.showErrorMessage(
+                s"Upload & Monitor: ${request.environment} upload failed ($reason)"
+              )
+              Future.successful(())
+          }
         }
-      }
 
     uploadAndStartMonitor.failed
       .foreach { error =>
@@ -195,4 +198,71 @@ object pio {
       }
   }
 
+}
+
+private[vscextension] final class PioMonitorTaskController {
+  private final case class RunningTask(
+      execution: vscode.TaskExecution,
+      ended: Future[Unit],
+      endSubscriptions: Seq[vscode.Disposable]
+  )
+
+  private var runningTask: Option[RunningTask] = None
+
+  def terminateRunning(): Future[Unit] =
+    runningTask match {
+      case None =>
+        Future.successful(())
+      case Some(running) if !isRunning(running.execution) =>
+        clear(running.execution)
+        Future.successful(())
+      case Some(running) =>
+        running.execution.terminate()
+        running.ended.map { _ =>
+          clear(running.execution)
+          ()
+        }
+    }
+
+  def start(task: vscode.Task): Future[Unit] =
+    terminateRunning().flatMap { _ =>
+      vscode.tasks.executeTask(task).toFuture.map { execution =>
+        val ended = Promise[Unit]()
+        val processEndSubscription = vscode.tasks.onDidEndTaskProcess(
+          event =>
+            if (event.execution == execution)
+              ended.trySuccess(()),
+          js.undefined,
+          js.undefined
+        )
+        val taskEndSubscription = vscode.tasks.onDidEndTask(
+          event =>
+            if (event.execution == execution)
+              ended.trySuccess(()),
+          js.undefined,
+          js.undefined
+        )
+        runningTask = Some(
+          RunningTask(
+            execution,
+            ended.future,
+            Seq(processEndSubscription, taskEndSubscription)
+          )
+        )
+        if (!isRunning(execution)) ended.trySuccess(())
+        ended.future.foreach(_ => clear(execution))
+        ()
+      }
+    }
+
+  private def isRunning(execution: vscode.TaskExecution): Boolean =
+    vscode.tasks.taskExecutions.iterator.exists(_ == execution)
+
+  private def clear(execution: vscode.TaskExecution): Unit =
+    runningTask match {
+      case Some(running) if running.execution == execution =>
+        runningTask = None
+        running.endSubscriptions.foreach(_.dispose())
+      case _ => ()
+    }
 }
