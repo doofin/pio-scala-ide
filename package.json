@@ -46,7 +46,7 @@
             },
             {
                 "command": "pio-scala.importClangdCompilationDatabase",
-                "title": "Prepare PlatformIO Compilation Database for clangd",
+                "title": "import pio project for clangd",
                 "category": "pio-scala"
             },
             {

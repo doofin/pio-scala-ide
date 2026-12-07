@@ -88,7 +88,7 @@ object pio {
     )
   }
 
-  /** Creates a VS Code task for uploading and monitoring the firmware.
+  /** Creates a VS Code task for uploading the firmware.
     *
     * @param projectDir
     * @param environment
@@ -98,15 +98,30 @@ object pio {
       projectDir: String,
       environment: String
   ): vscode.Task =
-    /* platformio run --target upload --target monitor */
     new vscode.Task(
       taskDefinition = vscode.TaskDefinition("pio-scala-upload-monitor"),
       scope = vscode.TaskScope.Workspace,
       name = s"Upload: $environment",
       source = "pio-scala",
       execution = runPio(
-        Seq("run", "--environment", environment, "--target", "upload", "--target", "monitor"),
+        Seq("run", "--environment", environment, "--target", "upload"),
         projectDir
+      )
+    )
+
+  private[vscextension] def pioMonitorTask(
+      projectDir: String,
+      environment: String
+  ): vscode.Task =
+    new vscode.Task(
+      taskDefinition = vscode.TaskDefinition("pio-scala-upload-monitor"),
+      scope = vscode.TaskScope.Workspace,
+      name = s"Monitor: $environment",
+      source = "pio-scala",
+      execution = new vscode.ProcessExecution(
+        "pio",
+        js.Array("device", "monitor", "--environment", environment),
+        vscode.ProcessExecutionOptions().setCwd(projectDir)
       )
     )
 
@@ -148,15 +163,21 @@ object pio {
     val uploadTask =
       pioUploadTask(request.projectDir, request.environment)
 
-    pioTasks
+    val uploadAndStartMonitor =
+      pioTasks
       .runWithProgressAndFocusFirstError(uploadTask, request.projectDir)
-      .map { result =>
+      .flatMap { result =>
         result.exitCode.toOption match {
           case Some(0) =>
-            vscode.window.showInformationMessage(
-              s"Upload & Monitor: ${request.environment} upload succeeded"
-            )
-            Future.successful(())
+            vscode.tasks
+              .executeTask(pioMonitorTask(request.projectDir, request.environment))
+              .toFuture
+              .map { _ =>
+                vscode.window.showInformationMessage(
+                  s"Upload & Monitor: ${request.environment} upload succeeded; serial monitor started"
+                )
+                ()
+              }
           case exitCode =>
             val reason = exitCode.fold("no successful exit code")(code => s"exit code $code")
             vscode.window.showErrorMessage(
@@ -165,7 +186,8 @@ object pio {
             Future.successful(())
         }
       }
-      .failed
+
+    uploadAndStartMonitor.failed
       .foreach { error =>
         vscode.window.showErrorMessage(
           s"Upload & Monitor: ${request.environment}: $error"

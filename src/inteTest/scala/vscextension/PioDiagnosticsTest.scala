@@ -7,9 +7,10 @@ import scala.scalajs.js
 import scala.scalajs.js.JSConverters.*
 import scala.scalajs.js.timers.setTimeout
 
-import typings.node.{nodeColonfsMod, pathMod}
+import typings.node.{nodeColonfsMod, osMod, pathMod}
 import typings.vscode.mod as vscode
 import munit.FunSuite
+import vscextension.io.fileIO
 
 class PioTaskProgressTest extends FunSuite {
   test("keeps progress active until the task process exits") {
@@ -30,6 +31,41 @@ class PioTaskProgressTest extends FunSuite {
     pioTasks.runWithProgress(task).map { result =>
       assertEquals(result.exitCode.map(_.toInt).getOrElse(-1), 0)
     }
+  }
+
+  test("runs interactive process tasks with a TTY on stdin") {
+    val tempDirectory =
+      nodeColonfsMod
+        .mkdtempSync(pathMod.join(osMod.tmpdir(), "pio-scala-monitor-tty-"))
+        .toString
+    val ttyResultPath = pathMod.join(tempDirectory, "stdin-is-tty")
+    val task = new vscode.Task(
+      taskDefinition = vscode.TaskDefinition("pio-scala-build"),
+      scope = vscode.TaskScope.Workspace,
+      name = "pio-scala interactive process integration test",
+      source = "pio-scala-test",
+      execution = new vscode.ProcessExecution(
+        "node",
+        js.Array(
+          "-e",
+          "require('fs').writeFileSync(process.argv[1], String(process.stdin.isTTY))",
+          ttyResultPath
+        ),
+        vscode.ProcessExecutionOptions().setCwd(tempDirectory)
+      )
+    )
+
+    pioTasks
+      .runWithProgress(task)
+      .map { result =>
+        assertEquals(result.exitCode.map(_.toInt).getOrElse(-1), 0)
+        assertEquals(fileIO.readFile(ttyResultPath), "true")
+      }
+      .andThen { case _ =>
+        if (nodeColonfsMod.existsSync(ttyResultPath))
+          nodeColonfsMod.unlinkSync(ttyResultPath)
+        nodeColonfsMod.rmdirSync(tempDirectory)
+      }
   }
 }
 

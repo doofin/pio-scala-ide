@@ -1,5 +1,6 @@
-# migration to scala
-migration of src-ref/pioarduino-vscode-ide/ to pio-scala-ide(scala)
+# implementation notes for pio-scala-ide
+
+This document outlines the implementation notes and steps for migrating the existing `src-ref/pioarduino-vscode-ide/` project to the new `pio-scala-ide` extension written in Scala.
 
 our project name is pio-scala, so each command should prefix with pio-scala 
 
@@ -8,6 +9,7 @@ principles:
 - use com.ecofunctor.vsc libraries whenever possible
 - pio test project is src-ref/32f401
 
+## basic features and steps
 1st step: 
 - analyze the existing code under src-ref/pioarduino-vscode-ide/ and write down the key functionalities and components that need to be migrated to pio-scala-ide in a new document.
 - [x] first MVP should be able to build the pio project. assuming pio command-line is already installed and available. the reference pio project is src-ref/32f401. Use **pio-scala: Build PlatformIO Project**; it finds `platformio.ini` in the open workspace and runs `pio run` in a VS Code terminal.
@@ -43,8 +45,9 @@ principles:
 
 - ok do it, remember to modularize the code
 - code style: avoid putting vars in objects; prefer using vals or class instances to manage state
+- add a status bar item for upload & monitor for current default environment. use a down arrow icon.
 
-clang/clangd related:
+## clang/clangd related:
 - investigate how to support clang to replace cpptools.does the original pio extension support it well?
 - estimate the effort 
 - note that actual compilation is done via pio, not clang. so clang/clangd would mainly be used for diagnostics and code navigation
@@ -60,3 +63,10 @@ clang/clangd related:
 Arduino.h(189, 10): Error occurred here"
 - ok, try src-res/ESP32C3demo
 - clang/clangd integration: many errors with PowerManagement.hpp. investigate this
+- elaborate on your first option
+
+## other issues
+- UserSideException: `pio device monitor` requires an interactive terminal on stdin and cannot run with piped or redirected input. If you're scripting device I/O, talk to the serial port directly instead (e.g., with pyserial) rather than through `pio device monitor`.
+- ok do it. 
+
+Resolution: upload now runs through the diagnostic-aware task, then `pio device monitor --environment <environment>` starts as a VS Code process task so it has interactive terminal input. The monitor runs in the integrated terminal and can be stopped there with Ctrl+C.
