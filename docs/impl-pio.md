@@ -70,7 +70,7 @@ Arduino.h(189, 10): Error occurred here"
 - ok, try src-res/ESP32C3demo
 - clang/clangd integration: many errors with PowerManagement.hpp. investigate this
 - elaborate on your first option
-- find references seem to not work for like, namespace PowerManagement, with clang/clangd.
+- find references seem to not work for like, namespace PowerManagement, with clang/clangd.(no further investigation as it's clang/clangd issue)
 
 
 ## other issues
