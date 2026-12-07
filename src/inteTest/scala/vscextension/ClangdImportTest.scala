@@ -49,6 +49,10 @@ class ClangdImportTest extends FunSuite {
     assert(sourceArgs.contains(pathMod.join(projectDir, "sys")))
     assertEquals(headerEntry.selectDynamic("file").asInstanceOf[String], headerFile)
     assert(headerArgs.contains("/dev/null"))
+    assert(
+      headerArgs.sliding(2).exists(_ == Seq("-x", "c++")),
+      "synthetic C++ headers should be parsed in C++ mode"
+    )
     assertEquals(processed.queryDrivers, Seq("/pio/packages/toolchain/bin/arm-none-eabi-g++"))
   }
 
@@ -87,6 +91,38 @@ class ClangdImportTest extends FunSuite {
         nodeColonfsMod.existsSync(sourcePath),
         "PlatformIO's original compilation database should be preserved"
       )
+    }
+  }
+
+  test("uses the ESP32-C3 PlatformIO compiler with clangd") {
+    if (!clangdExistsOnPath) {
+      consoleLog("Skipped ESP32-C3 clangd test: clangd was not found on PATH.")
+      Future.successful(())
+    } else {
+      val projectDir =
+        pathMod.join(vscode.workspace.rootPath.get, "src-ref", "ESP32C3demo")
+
+      pioClangd
+        .prepareDatabase(projectDir, "esp32c3-vibevk1")
+        .flatMap { report =>
+          assert(
+            report.queryDrivers.exists(_.contains("riscv32-esp-elf-g++")),
+            s"Expected the ESP32-C3 GCC toolchain in query drivers, found ${report.queryDrivers}"
+          )
+          runClangdCheck(projectDir, report, "src/vibevk1/bleKbTouch.h").map {
+            case (exitCode, output) =>
+              assertEquals(
+                exitCode,
+                0,
+                s"clangd failed to analyze the ESP32-C3 source:\n$output"
+              )
+              assert(
+                output.contains("Compile command from CDB is:") &&
+                  output.contains("riscv32-esp-elf-g++"),
+                s"clangd did not use the ESP32-C3 compilation command:\n$output"
+              )
+          }
+        }
     }
   }
 
@@ -213,12 +249,13 @@ int pioScalaClangdUse() { return pioScalaClangdTarget(); }
 
   private def runClangdCheck(
       projectDir: String,
-      report: pioClangd.ImportReport
+      report: pioClangd.ImportReport,
+      sourceFile: String = "src/main.cpp"
   ): Future[(Int, String)] = {
     val completed = Promise[(Int, String)]()
     val output = new StringBuilder
     val arguments = Seq(
-      "--check=src/main.cpp",
+      s"--check=$sourceFile",
       s"--compile-commands-dir=${pathMod.dirname(report.processedDatabasePath)}",
       s"--query-driver=${report.queryDrivers.mkString(",")}",
       "--log=verbose"

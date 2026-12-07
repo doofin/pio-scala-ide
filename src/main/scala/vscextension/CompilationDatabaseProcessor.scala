@@ -239,8 +239,31 @@ object CompilationDatabaseProcessor {
         index += 1
       }
     }
+    if (
+      isHeader(file) &&
+      isCxxCommand(template.arguments) &&
+      !args.contains("-x")
+    ) {
+      val outputIndex = args.indexOf("-o")
+      val insertAt = if (outputIndex >= 0) outputIndex else 1
+      args.insert(insertAt, "c++")
+      args.insert(insertAt, "-x")
+    }
     Entry(template.directory, file, args.toVector)
   }
+
+  private def isHeader(file: String): Boolean =
+    Set(".h", ".hpp", ".hh", ".hxx").contains(pathMod.extname(file).toLowerCase)
+
+  private def isCxxCommand(arguments: Vector[String]): Boolean =
+    arguments.exists(argument =>
+      argument == "c++" ||
+        argument == "c++-header" ||
+        argument == "--driver-mode=g++" ||
+        (argument.startsWith("-std=") && argument.contains("++"))
+    ) || arguments.headOption.exists { compiler =>
+      pathMod.basename(compiler).toLowerCase.stripSuffix(".exe").endsWith("++")
+    }
 
   private def includeFlagCount(arguments: Vector[String]): Int =
     arguments.count(argument =>

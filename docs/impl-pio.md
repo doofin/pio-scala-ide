@@ -56,3 +56,7 @@ clang/clangd related:
 - add integration test to invoke the clang/clangd for the generated compilation database
 - what's next? don't code yet . do we have intellisense support now? what remains to be done for features like code navigation, go to definition, etc
 - seems not working for manual testing. add a new integration test for clang/clangd with clang extension "llvm-vs-code-extensions.vscode-clangd"
+- sometimes got "In included file: 'algorithm' file not foundclang(pp_file_not_found)
+Arduino.h(189, 10): Error occurred here"
+- ok, try src-res/ESP32C3demo
+- clang/clangd integration: many errors with PowerManagement.hpp. investigate this

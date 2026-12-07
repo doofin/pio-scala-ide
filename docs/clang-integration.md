@@ -16,6 +16,9 @@ Command Palette. The command selects a PlatformIO project and environment,
 runs `pio run --target compiledb --environment <environment>`, and prepares a
 clangd-specific copy at `.cache/clangd/compile_commands.json`. It keeps
 PlatformIO's root `compile_commands.json` intact.
+The processed database is specific to the selected environment; run the
+command again after switching environments so clangd does not keep using
+stale compiler flags or toolchain paths.
 
 The post-processing converts shell command strings to argument arrays,
 absolutizes source and include paths, resolves bare compiler names from
@@ -31,7 +34,8 @@ before invoking it; if it is missing, the test logs a skip message. When
 available, it verifies clangd loaded the processed database and selected its
 PlatformIO compile command. It accepts clangd diagnostics from target headers
 so those compatibility issues are reported without making database-loading
-verification flaky.
+verification flaky. A separate ESP32-C3 check also verifies clangd selects the
+RISC-V PlatformIO compiler for `bleKbTouch.cpp`.
 
 The VS Code extension-host test installs
 `llvm-vs-code-extensions.vscode-clangd`, prepares a small temporary
@@ -152,6 +156,13 @@ required"`, from an included header. This is a clangd/toolchain compatibility
 issue, not a PlatformIO build failure. Keep it visible when assessing whether
 clangd diagnostics are reliable for this target; the current import command
 does not suppress or rewrite that diagnostic.
+
+On `src-ref/ESP32C3demo` (`esp32c3-vibevk1`), clangd's synthetic command for
+`bleKbTouch.h` initially selected only C built-in include paths, even with the
+correct RISC-V query driver. Explicitly marking synthetic headers as C++ when
+their template command is C++ makes clangd load the compiler's C++ standard
+library paths, including `<algorithm>`. The C3 integration test checks the
+header directly to prevent this regression.
 
 ## First phase
 Implemented pio-scala: Prepare PlatformIO Compilation Database for clangd. It runs PlatformIO’s compiledb target, writes a normalized clangd copy to .cache/clangd/compile_commands.json while preserving the original.
