@@ -3,7 +3,7 @@ package vscextension
 import typings.node.pathMod
 import typings.vscode.mod as vscode
 
-private[vscextension] final class PioDiagnosticParser(
+final class PioDiagnosticParser(
     projectDir: String,
     publish: (vscode.Uri, vscode.Diagnostic) => Unit
 ) {

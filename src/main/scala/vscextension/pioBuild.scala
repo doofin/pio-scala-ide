@@ -1,7 +1,7 @@
 package vscextension
 
 import typings.vscode.mod as vscode
-import vscextension.pioTasks.runWithProgressAndFocusFirstError
+import vscextension.pioTasks.runAndFocusError
 import vscextension.pioTasks.taskPioRun
 
 import scala.concurrent.ExecutionContext.Implicits.global
@@ -46,7 +46,7 @@ object pioBuild {
 
   private def runBuild(projectDir: String): Unit = {
     val task = taskPioRun(projectDir)
-    runWithProgressAndFocusFirstError(task, projectDir).failed
+    runAndFocusError(task, projectDir).failed
       .foreach { error =>
         vscode.window.showErrorMessage(s"${task.name}: $error")
       }

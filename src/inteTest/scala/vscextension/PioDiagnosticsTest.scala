@@ -29,7 +29,7 @@ class PioTaskProgressTest extends FunSuite {
       vscode.ProcessExecutionOptions().setCwd(projectDir)
     )
 
-    pioTasks.runWithProgress(task).map { result =>
+    pioTasks.runAndFocusError(task, projectDir).map { result =>
       assertEquals(result.exitCode.map(_.toInt).getOrElse(-1), 0)
     }
   }
@@ -57,7 +57,7 @@ class PioTaskProgressTest extends FunSuite {
     )
 
     pioTasks
-      .runWithProgress(task)
+      .runAndFocusError(task, tempDirectory)
       .map { result =>
         assertEquals(result.exitCode.map(_.toInt).getOrElse(-1), 0)
         assertEquals(fileIO.readFile(ttyResultPath), "true")
@@ -159,7 +159,7 @@ object PioDiagnosticsTest {
         )
 
         pioTasks
-          .runWithProgressAndFocusFirstError(task, tempDirectory)
+          .runAndFocusError(task, tempDirectory)
           .map { _ =>
             val editor = vscode.window.activeTextEditor.toOption
             assert(editor.isDefined, "expected the compiler error file to open")
@@ -187,7 +187,7 @@ object PioDiagnosticsTest {
         val task = pioTasks.taskPioRun(projectDir)
 
         pioTasks
-          .runWithProgressAndFocusFirstError(task, projectDir)
+          .runAndFocusError(task, projectDir)
           .flatMap(_ => waitForCompilerDiagnostic(attemptsRemaining = 40))
           .map { _ =>
             val diagnostics = vscode.languages

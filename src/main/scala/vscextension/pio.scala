@@ -169,7 +169,7 @@ object pio {
     val uploadAndStartMonitor =
       monitorTaskController
         .terminateRunning()
-        .flatMap(_ => pioTasks.runWithProgressAndFocusFirstError(uploadTask, request.projectDir))
+        .flatMap(_ => pioTasks.runAndFocusError(uploadTask, request.projectDir))
         .flatMap { result =>
           result.exitCode.toOption match {
             case Some(0) =>

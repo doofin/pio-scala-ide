@@ -36,8 +36,10 @@ object pioTasks {
     *   The PlatformIO task to run, likely created with `taskPioRun`.
     * @param projectDir
     * @return
+    *   A future that completes with the task process end event once the task finishes and the first
+    *   error is focused.
     */
-  def runWithProgressAndFocusFirstError(
+  def runAndFocusError(
       task: vscode.Task,
       projectDir: String
   ): Future[vscode.TaskProcessEndEvent] =
