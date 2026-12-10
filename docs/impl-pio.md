@@ -41,18 +41,14 @@ principles:
 - Instead of relying on VS Code's regex matcher, create a vscode.DiagnosticCollection, run your command (or hook into CustomExecution), parse stdout/stderr with your own Scala regexes, and push vscode.Diagnostic objects directly to the Problems panel.
 
 3rd step:
-- expand/shrink selection for platformio.ini file(port the parser from the old project?)
-
-- ok do it, remember to modularize the code
 - code style: avoid putting vars in objects; prefer using vals or class instances to manage state
 - add a status bar item for upload & monitor for current default environment. use a down arrow icon.
 - add a sbt command `sbt i` to package extension and install. sth like sbt pkg; code --install-extension out/pio-scala-ide-0.0.1.vsix
 
 Implemented: `sbt i` runs the packaging task, derives the VSIX filename from `package.json`, and installs it using `code --install-extension`.
-- when exec upload & monitor, if the previous upload & monitor process is still running, terminate it first
-
-Implemented: a new Upload & Monitor request terminates the tracked monitor task and waits for its process-end event before starting the next upload.
-
+- [x] run upload and monitor as one `pio run -e <env> -t upload -t monitor` process so the serial monitor is ready immediately after upload.
+- [x] use VS Code's `$gcc` task matcher to publish compiler errors and focus the first project error while the combined task continues running.
+- refactor the code about onDidChangeDiagnostics
 ## clang/clangd related:
 - investigate how to support clang to replace cpptools.does the original pio extension support it well?
 - estimate the effort 
@@ -73,11 +69,8 @@ Arduino.h(189, 10): Error occurred here"
 - find references seem to not work for like, namespace PowerManagement, with clang/clangd.(no further investigation as it's clang/clangd issue)
 - npm test has errs. investigate, show your plans, don't code yet. run `npm test` to see it first.(java.util.concurrent.TimeoutException: test timed out after 30 seconds, java.lang.IllegalStateException: Could not start PlatformIO: Error: spawn pio ENOENT)
 - how to improve the stack traces for `npm test` so it points to scala source files? 
-- upload & monitor seems not focusing to the first error.
+- upload & monitor seems not focusing to the first error. investigate it
 
 
 ## other issues
-- UserSideException: `pio device monitor` requires an interactive terminal on stdin and cannot run with piped or redirected input. If you're scripting device I/O, talk to the serial port directly instead (e.g., with pyserial) rather than through `pio device monitor`.
-- ok do it. 
-
-Resolution: upload now runs through the diagnostic-aware task, then `pio device monitor --environment <environment>` starts as a VS Code process task so it has interactive terminal input. The monitor runs in the integrated terminal and can be stopped there with Ctrl+C.
+- use combined upload & monitor request like `pio run -e <env> -t upload -t monitor` so we don't miss mcu startup logs. make sure focus to error works, and monitor behaves correctly.

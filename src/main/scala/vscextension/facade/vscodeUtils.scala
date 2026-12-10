@@ -19,7 +19,7 @@ object vscodeUtils {
   }
 
   def showMessageAndLog(message: String, name: String = ""): Unit = {
-    val msg = s"[scalajsVS:$name] $message"
+    val msg = s"[pio-ide-scala:$name] $message"
     showMessage(msg)
     consoleLog(msg)
   }

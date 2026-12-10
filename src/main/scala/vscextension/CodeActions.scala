@@ -53,7 +53,7 @@ object CodeActions {
     )
 
     context.pushDisposable(registration)
-    showMessageAndLog("registered code actions")
+    // showMessageAndLog("registered code actions")
   }
 
   def createCodeAction(

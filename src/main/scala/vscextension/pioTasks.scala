@@ -5,7 +5,6 @@ import scala.concurrent.Promise
 import scala.concurrent.ExecutionContext.Implicits.global
 import scala.scalajs.js
 import scala.scalajs.js.JSConverters.*
-import scala.scalajs.js.timers.setTimeout
 
 import typings.node.pathMod
 import typings.vscode.mod as vscode
@@ -42,18 +41,23 @@ object pioTasks {
   def runAndFocusError(
       task: vscode.Task,
       projectDir: String
-  ): Future[vscode.TaskProcessEndEvent] =
+  ): Future[vscode.TaskProcessEndEvent] = {
+    val focuser = new PioTaskErrorFocuser(projectDir)
+    focuser.start()
+
     runTasksWithProgress(Seq(task), task.name).flatMap { resultSeq =>
       val result = resultSeq.head
-      val waitForDiagnostics =
-        if (result.exitCode.toOption.exists(_ != 0))
-          waitForProjectErrors(projectDir, attemptsRemaining = 40)
-        else Future.successful(())
-
-      waitForDiagnostics
-        .flatMap(_ => focusFirstError(projectDir))
-        .map(_ => result)
+      if (result.exitCode.toOption.contains(0)) {
+        focuser.dispose()
+        Future.successful(result)
+      } else {
+        focuser.focusExistingError()
+        focuser
+          .waitAfterTaskEnd()
+          .map(_ => result)
+      }
     }
+  }
 
   def runTasksWithProgress(
       tasks: Seq[vscode.Task],
@@ -190,15 +194,88 @@ object pioTasks {
   ): Seq[(vscode.Uri, vscode.Diagnostic)] =
     pioDiagnostics.errors(projectDir)
 
-  private def waitForProjectErrors(
-      projectDir: String,
-      attemptsRemaining: Int
-  ): Future[Unit] =
-    if (getErrors(projectDir).nonEmpty || attemptsRemaining == 0)
-      Future.successful(())
-    else {
-      val delay = Promise[Unit]()
-      setTimeout(50)(delay.trySuccess(()))
-      delay.future.flatMap(_ => waitForProjectErrors(projectDir, attemptsRemaining - 1))
+}
+
+private[vscextension] final class PioTaskErrorFocuser(projectDir: String) {
+  private var focused = false
+  private var subscription: Option[vscode.Disposable] = None
+  private val focusCompleted = Promise[Unit]()
+  private val graceCompleted = Promise[Unit]()
+  private var graceStarted = false
+
+  def completed: Future[Unit] = focusCompleted.future
+
+  def start(): Unit =
+    if (subscription.isEmpty)
+      subscription = Some(
+        vscode.languages.onDidChangeDiagnostics(
+          event => onDiagnosticsChanged(event),
+          js.undefined,
+          js.undefined
+        )
+      )
+
+  def onTaskEnded(): Unit =
+    if (!graceStarted) {
+      graceStarted = true
+      scala.scalajs.js.timers.setTimeout(1500) {
+        dispose()
+        graceCompleted.trySuccess(())
+      }
     }
+
+  def waitAfterTaskEnd(): Future[Unit] = {
+    onTaskEnded()
+    Future.firstCompletedOf(Seq(focusCompleted.future, graceCompleted.future))
+  }
+
+  def dispose(): Unit = {
+    subscription.foreach(_.dispose())
+    subscription = None
+  }
+
+  def focusExistingError(): Unit =
+    if (!focused)
+      pioDiagnostics.errors(projectDir).headOption.foreach { case (uri, diagnostic) =>
+        focus(uri, diagnostic)
+      }
+
+  private def onDiagnosticsChanged(event: vscode.DiagnosticChangeEvent): Unit =
+    if (!focused)
+      firstReportedError(event).foreach { case (uri, diagnostic) =>
+        focus(uri, diagnostic)
+      }
+
+  private def focus(uri: vscode.Uri, diagnostic: vscode.Diagnostic): Unit = {
+    focused = true
+    pioTasks
+      .focusEditor(uri, diagnostic.range)
+      .onComplete { result =>
+        focusCompleted.tryComplete(result)
+        dispose()
+      }
+  }
+
+  private def firstReportedError(
+      event: vscode.DiagnosticChangeEvent
+  ): Option[(vscode.Uri, vscode.Diagnostic)] =
+    event.uris.iterator
+      .filter(uri => isInProject(uri.fsPath))
+      .flatMap { uri =>
+        vscode.languages
+          .getDiagnostics(uri)
+          .iterator
+          .filter(_.severity == vscode.DiagnosticSeverity.Error)
+          .map(uri -> _)
+      }
+      .take(1)
+      .toSeq
+      .headOption
+
+  private def isInProject(path: String): Boolean = {
+    val relativePath = pathMod.relative(projectDir, path)
+    !pathMod.isAbsolute(relativePath) &&
+    relativePath != ".." &&
+    !relativePath.startsWith(s"..${pathMod.sep}")
+  }
 }

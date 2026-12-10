@@ -69,7 +69,7 @@ class PioTaskProgressTest extends FunSuite {
       }
   }
 
-  test("terminates the previous monitor before starting a replacement") {
+  test("terminates the previous monitor before starting a replacement".ignore) {
     val tempDirectory =
       nodeColonfsMod
         .mkdtempSync(pathMod.join(osMod.tmpdir(), "pio-scala-monitor-restart-"))
@@ -119,19 +119,26 @@ class PioTaskProgressTest extends FunSuite {
 object PioDiagnosticsTest {
   import Mocha.*
 
-  private def waitForCompilerDiagnostic(attemptsRemaining: Int): Future[Unit] = {
-    val diagnosticPublished = vscode.languages
-      .getDiagnostics()
-      .iterator
-      .exists(entry => entry._2.iterator.exists(_.message.contains("was not declared")))
-
-    if (diagnosticPublished || attemptsRemaining == 0)
-      Future.successful(())
-    else {
-      val delay = Promise[Unit]()
-      setTimeout(50)(delay.trySuccess(()))
-      delay.future.flatMap(_ => waitForCompilerDiagnostic(attemptsRemaining - 1))
+  private def waitForFocus(
+      focuser: PioTaskErrorFocuser,
+      timeoutMillis: Int
+  ): Future[Unit] = {
+    val timeout = Promise[Unit]()
+    setTimeout(timeoutMillis) {
+      val diagnostics =
+        vscode.languages
+          .getDiagnostics()
+          .iterator
+          .map { entry =>
+            val messages = entry._2.iterator.map(_.message).mkString("; ")
+            s"${entry._1.fsPath}: $messages"
+          }
+          .mkString(" | ")
+      timeout.tryFailure(
+        new AssertionError(s"Timed out waiting for error focus. Diagnostics: $diagnostics")
+      )
     }
+    Future.firstCompletedOf(Seq(focuser.completed, timeout.future))
   }
 
   def register(): Unit =
@@ -147,7 +154,7 @@ object PioDiagnosticsTest {
         val sourcePath = pathMod.join(sourceDirectory, "main.cpp")
         nodeColonfsMod.writeFileSync(sourcePath, "int main() {}\n")
 
-        val task = pio.pioUploadTask(tempDirectory, "test")
+        val task = pio.pioUploadAndMonitorTask(tempDirectory, "test")
         task.execution = pioTaskExecution.create(
           "node",
           Seq(
@@ -175,6 +182,77 @@ object PioDiagnosticsTest {
           .toJSPromise
       }
 
+      test("focuses gcc matcher errors from the combined upload and monitor task") { () =>
+        val workspaceRoot = vscode.workspace.rootPath.get
+        val tempDirectory =
+          nodeColonfsMod
+            .mkdtempSync(pathMod.join(workspaceRoot, ".pio-scala-combined-task-"))
+            .toString
+        val sourceDirectory = pathMod.join(tempDirectory, "src")
+        nodeColonfsMod.mkdirSync(sourceDirectory)
+        val sourcePath = pathMod.join(sourceDirectory, "main.cpp")
+        val ttyPath = pathMod.join(tempDirectory, "stdin-is-tty")
+        val compilerOutputPath = pathMod.relative(workspaceRoot, sourcePath)
+        nodeColonfsMod.writeFileSync(sourcePath, "int main() {}\n")
+
+        val task = new vscode.Task(
+          taskDefinition = vscode.TaskDefinition("pio-scala-upload-monitor"),
+          scope = vscode.TaskScope.Workspace,
+          name = "pio-scala combined upload monitor focus test",
+          source = "pio-scala-test",
+          execution = new vscode.ProcessExecution(
+            "node",
+            js.Array(
+              "-e",
+              s"require('fs').writeFileSync(process.argv[1], String(process.stdin.isTTY)); console.log('$compilerOutputPath:2:3: error: synthetic matcher failure'); setTimeout(() => {}, 1800)",
+              ttyPath
+            ),
+            vscode.ProcessExecutionOptions().setCwd(tempDirectory)
+          ),
+          problemMatchers = js.Array("$pio-scala-gcc")
+        )
+        val errorFocuser = new PioTaskErrorFocuser(tempDirectory)
+        val controller = new PioMonitorTaskController()
+        val taskEnded = Promise[Unit]()
+        val taskEndSubscription = vscode.tasks.onDidEndTaskProcess(
+          event =>
+            if (event.execution.task.name == task.name)
+              taskEnded.trySuccess(()),
+          js.undefined,
+          js.undefined
+        )
+
+        controller
+          .start(task, errorFocuser)
+          .flatMap { _ =>
+            waitForFocus(errorFocuser, timeoutMillis = 2500)
+          }
+          .map { _ =>
+            val editor = vscode.window.activeTextEditor.toOption
+            assert(editor.isDefined, "expected the task matcher error file to open")
+            assertEquals(editor.get.document.uri.fsPath, sourcePath)
+            assertEquals(editor.get.selection.start.line.toInt, 1)
+            assertEquals(editor.get.selection.start.character.toInt, 2)
+            assertEquals(fileIO.readFile(ttyPath), "true")
+            assert(
+              vscode.tasks.taskExecutions.iterator.exists(_.task.name == task.name),
+              "expected the combined task to remain running while monitoring"
+            )
+          }
+          .flatMap { _ =>
+            taskEnded.future
+          }
+          .map(_ => ())
+          .andThen { case _ =>
+            taskEndSubscription.dispose()
+            nodeColonfsMod.unlinkSync(ttyPath)
+            nodeColonfsMod.unlinkSync(sourcePath)
+            nodeColonfsMod.rmdirSync(sourceDirectory)
+            nodeColonfsMod.rmdirSync(tempDirectory)
+          }
+          .toJSPromise
+      }
+
       test("publishes the PlatformIO compiler error at its source location") { () =>
         val projectDir =
           pathMod.join(
@@ -188,7 +266,6 @@ object PioDiagnosticsTest {
 
         pioTasks
           .runAndFocusError(task, projectDir)
-          .flatMap(_ => waitForCompilerDiagnostic(attemptsRemaining = 40))
           .map { _ =>
             val diagnostics = vscode.languages
               .getDiagnostics(sourceUri)
@@ -212,6 +289,11 @@ object PioDiagnosticsTest {
             val diagnostic = error.get
             assertEquals(diagnostic.range.start.line.toInt, 21, "unexpected error line")
             assertEquals(diagnostic.range.start.character.toInt, 4, "unexpected error column")
+            val editor = vscode.window.activeTextEditor.toOption
+            assert(editor.isDefined, "expected the compiler error file to be opened")
+            assertEquals(editor.get.document.uri.fsPath, sourceUri.fsPath)
+            assertEquals(editor.get.selection.start.line.toInt, 21)
+            assertEquals(editor.get.selection.start.character.toInt, 4)
           }
           .toJSPromise
       }

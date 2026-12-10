@@ -6,7 +6,6 @@ import scala.concurrent.ExecutionContext.Implicits.global
 import scala.concurrent.Future
 import scala.concurrent.Promise
 import scala.scalajs.js
-import scala.scalajs.js.JSConverters.*
 
 /** the wrapper for pio commands
   */
@@ -97,35 +96,21 @@ object pio {
     * @param environment
     * @return
     */
-  private[vscextension] def pioUploadTask(
+  private[vscextension] def pioUploadAndMonitorTask(
       projectDir: String,
       environment: String
   ): vscode.Task =
     new vscode.Task(
       taskDefinition = vscode.TaskDefinition("pio-scala-upload-monitor"),
       scope = vscode.TaskScope.Workspace,
-      name = s"Upload: $environment",
-      source = "pio-scala",
-      execution = runPio(
-        Seq("run", "--environment", environment, "--target", "upload"),
-        projectDir
-      )
-    )
-
-  private[vscextension] def pioMonitorTask(
-      projectDir: String,
-      environment: String
-  ): vscode.Task =
-    new vscode.Task(
-      taskDefinition = vscode.TaskDefinition("pio-scala-upload-monitor"),
-      scope = vscode.TaskScope.Workspace,
-      name = s"Monitor: $environment",
+      name = s"Upload & Monitor: $environment",
       source = "pio-scala",
       execution = new vscode.ProcessExecution(
         "pio",
-        js.Array("device", "monitor", "--environment", environment),
+        js.Array("run", "-e", environment, "-t", "upload", "-t", "monitor"),
         vscode.ProcessExecutionOptions().setCwd(projectDir)
-      )
+      ),
+      problemMatchers = js.Array("$gcc")
     )
 
   /** vsc command to upload the filesystem image
@@ -163,34 +148,17 @@ object pio {
     */
   def uploadAndMonitor(argument: Any): Unit = {
     val request = argument.asInstanceOf[UploadAndMonitorReq]
-    val uploadTask =
-      pioUploadTask(request.projectDir, request.environment)
+    val task = pioUploadAndMonitorTask(request.projectDir, request.environment)
+    val errorFocuser = new PioTaskErrorFocuser(request.projectDir)
 
-    val uploadAndStartMonitor =
-      monitorTaskController
-        .terminateRunning()
-        .flatMap(_ => pioTasks.runAndFocusError(uploadTask, request.projectDir))
-        .flatMap { result =>
-          result.exitCode.toOption match {
-            case Some(0) =>
-              monitorTaskController
-                .start(pioMonitorTask(request.projectDir, request.environment))
-                .map { _ =>
-                  vscode.window.showInformationMessage(
-                    s"Upload & Monitor: ${request.environment} upload succeeded; serial monitor started"
-                  )
-                  ()
-                }
-            case exitCode =>
-              val reason = exitCode.fold("no successful exit code")(code => s"exit code $code")
-              vscode.window.showErrorMessage(
-                s"Upload & Monitor: ${request.environment} upload failed ($reason)"
-              )
-              Future.successful(())
-          }
-        }
-
-    uploadAndStartMonitor.failed
+    monitorTaskController
+      .start(task, errorFocuser)
+      .map { _ =>
+        vscode.window.showInformationMessage(
+          s"Upload & Monitor: ${request.environment} started"
+        )
+        ()
+      }
       .foreach { error =>
         vscode.window.showErrorMessage(
           s"Upload & Monitor: ${request.environment}: $error"
@@ -208,6 +176,7 @@ private[vscextension] final class PioMonitorTaskController {
   )
 
   private var runningTask: Option[RunningTask] = None
+  private var errorFocuser: Option[PioTaskErrorFocuser] = None
 
   def terminateRunning(): Future[Unit] =
     runningTask match {
@@ -217,46 +186,104 @@ private[vscextension] final class PioMonitorTaskController {
         clear(running.execution)
         Future.successful(())
       case Some(running) =>
-        running.execution.terminate()
-        running.ended.map { _ =>
-          clear(running.execution)
-          ()
+        currentExecution(running.execution.task.name) match {
+          case Some(active) =>
+            active.terminate()
+            running.ended.map { _ =>
+              clear(running.execution)
+              ()
+            }
+          case None =>
+            clear(running.execution)
+            Future.successful(())
         }
     }
 
   def start(task: vscode.Task): Future[Unit] =
+    startTask(task, None)
+
+  def start(task: vscode.Task, focuser: PioTaskErrorFocuser): Future[Unit] =
+    startTask(task, Some(focuser))
+
+  private def startTask(
+      task: vscode.Task,
+      focuser: Option[PioTaskErrorFocuser]
+  ): Future[Unit] =
     terminateRunning().flatMap { _ =>
-      vscode.tasks.executeTask(task).toFuture.map { execution =>
-        val ended = Promise[Unit]()
-        val processEndSubscription = vscode.tasks.onDidEndTaskProcess(
-          event =>
-            if (event.execution == execution)
-              ended.trySuccess(()),
-          js.undefined,
-          js.undefined
-        )
-        val taskEndSubscription = vscode.tasks.onDidEndTask(
-          event =>
-            if (event.execution == execution)
-              ended.trySuccess(()),
-          js.undefined,
-          js.undefined
-        )
-        runningTask = Some(
-          RunningTask(
-            execution,
-            ended.future,
-            Seq(processEndSubscription, taskEndSubscription)
-          )
-        )
-        if (!isRunning(execution)) ended.trySuccess(())
-        ended.future.foreach(_ => clear(execution))
-        ()
-      }
+      errorFocuser.foreach(_.dispose())
+      errorFocuser = focuser
+      focuser.foreach(_.start())
+
+      val ended = Promise[Unit]()
+      var execution: Option[vscode.TaskExecution] = None
+      var startedExecution: Option[vscode.TaskExecution] = None
+      var endedBeforeExecution = false
+      var taskEnded = false
+
+      def finishTask(): Unit =
+        if (!taskEnded) {
+          taskEnded = true
+          focuser.foreach(_.onTaskEnded())
+          ended.trySuccess(())
+        }
+
+      def isThisTask(active: vscode.TaskExecution): Boolean =
+        active.task.name == task.name
+
+      val processEndSubscription = vscode.tasks.onDidEndTaskProcess(
+        event =>
+          if (isThisTask(event.execution)) {
+            if (execution.isDefined) finishTask()
+            else endedBeforeExecution = true
+          },
+        js.undefined,
+        js.undefined
+      )
+      val taskEndSubscription = vscode.tasks.onDidEndTask(
+        event =>
+          if (isThisTask(event.execution)) {
+            if (execution.isDefined) finishTask()
+            else endedBeforeExecution = true
+          },
+        js.undefined,
+        js.undefined
+      )
+      val taskStartSubscription = vscode.tasks.onDidStartTask(
+        event =>
+          if (event.execution.task.name == task.name)
+            startedExecution = Some(event.execution),
+        js.undefined,
+        js.undefined
+      )
+      val subscriptions =
+        Seq(processEndSubscription, taskEndSubscription, taskStartSubscription)
+
+      def disposeSubscriptions(): Unit =
+        subscriptions.foreach(_.dispose())
+
+      vscode.tasks
+        .executeTask(task)
+        .toFuture
+        .map { returnedExecution =>
+          val active = startedExecution.getOrElse(returnedExecution)
+          execution = Some(active)
+          runningTask = Some(RunningTask(active, ended.future, subscriptions))
+          if (endedBeforeExecution || !isRunning(active)) finishTask()
+          ended.future.foreach(_ => clear(active))
+          ()
+        }
+        .recoverWith { case error =>
+          disposeSubscriptions()
+          focuser.foreach(_.dispose())
+          Future.failed(error)
+        }
     }
 
   private def isRunning(execution: vscode.TaskExecution): Boolean =
-    vscode.tasks.taskExecutions.iterator.exists(_ == execution)
+    currentExecution(execution.task.name).isDefined
+
+  private def currentExecution(taskName: String): Option[vscode.TaskExecution] =
+    vscode.tasks.taskExecutions.iterator.find(_.task.name == taskName)
 
   private def clear(execution: vscode.TaskExecution): Unit =
     runningTask match {

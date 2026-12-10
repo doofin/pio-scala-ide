@@ -26,7 +26,7 @@ object IntegrationTestMain {
       )
     execMunitTests(munitSuites)
 
-    execMunitTests(Seq(new ClangdImportTest), "Clangd test")
+    execMunitTests(Seq(new clangTest), "Clangd test")
   }
 
   /** Executes the given Munit test suite within a Mocha suite.

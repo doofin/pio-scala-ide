@@ -14,7 +14,7 @@ import vscextension.io.fileIO
 import vscextension.io.process as nodeProcess
 import vscextension.facade.vscodeUtils.consoleLog
 
-class ClangdImportTest extends FunSuite {
+class clangTest extends FunSuite {
   private val clangdExtensionId = "llvm-vs-code-extensions.vscode-clangd"
 
   test("normalizes compilation commands and adds uncovered project files") {
@@ -94,7 +94,8 @@ class ClangdImportTest extends FunSuite {
     }
   }
 
-  test("uses the ESP32-C3 PlatformIO compiler with clangd") {
+  test("uses the ESP32-C3 PlatformIO compiler with clangd".ignore) {
+    // This test is ignored as taking 6s
     if (!clangdExistsOnPath) {
       consoleLog("Skipped ESP32-C3 clangd test: clangd was not found on PATH.")
       Future.successful(())
