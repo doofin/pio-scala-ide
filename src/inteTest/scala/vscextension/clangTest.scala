@@ -57,8 +57,7 @@ class clangTest extends FunSuite {
   }
 
   test("runs PlatformIO compiledb and writes clangd-ready output") {
-    val projectDir =
-      pathMod.join(vscode.workspace.rootPath.get, "src-ref", "32f401")
+    val projectDir = IntegrationTestResources.project("32f401")
     val sourcePath = pathMod.join(projectDir, pioClangd.clangInfoFile)
 
     pioClangd.prepareDatabase(projectDir, "blackpill_f401ce").map { report =>
@@ -135,7 +134,7 @@ class clangTest extends FunSuite {
       Future.successful(())
     } else {
       val projectDir =
-        pathMod.join(vscode.workspace.rootPath.get, "src-ref", "32f401")
+        IntegrationTestResources.project("32f401")
 
       pioClangd
         .prepareDatabase(projectDir, "blackpill_f401ce")

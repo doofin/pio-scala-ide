@@ -10,8 +10,11 @@ import scala.util.Success
 
 object pioBuild {
   def buildProject(): Unit = {
-    pioProjectDiscovery
-      .findProjectDirs()
+    val projDir =
+      pioProjectDiscovery
+        .findProjectDirs()
+
+    projDir
       .onComplete {
         case Success(projectDirs) =>
           projectDirs match {

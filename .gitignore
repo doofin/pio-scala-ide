@@ -2,6 +2,7 @@
 src-ref/ 
 logs
 *.log
+compile_commands.json
 
 # js and Node.js related files
 package-lock.json

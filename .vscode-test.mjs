@@ -11,7 +11,7 @@ export default defineConfig({
     '--hidden-window' // Keeps the test instance hidden or minimized off-screen
   ],
   mocha: {
-    timeout: 30000
+    timeout: 15000
   }
 });
 

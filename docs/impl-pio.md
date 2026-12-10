@@ -49,6 +49,8 @@ Implemented: `sbt i` runs the packaging task, derives the VSIX filename from `pa
 - [x] run upload and monitor as one `pio run -e <env> -t upload -t monitor` process so the serial monitor is ready immediately after upload.
 - [x] use VS Code's `$gcc` task matcher to publish compiler errors and focus the first project error while the combined task continues running.
 - refactor the code about onDidChangeDiagnostics
+- [x] use `test-res/` fixtures for the 32F401 integration tests where available
+
 ## clang/clangd related:
 - investigate how to support clang to replace cpptools.does the original pio extension support it well?
 - estimate the effort 
