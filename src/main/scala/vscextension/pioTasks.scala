@@ -30,23 +30,19 @@ object pioTasks {
       execution = pio.runPio(Seq("run"), projectDir)
     )
 
-  def run(projectDir: String): Unit = {
-    val task = taskPioRun(projectDir)
-    runAndFocusFirstError(task, projectDir).failed
-      .foreach { error =>
-        vscode.window.showErrorMessage(s"${task.name}: $error")
-      }
-  }
-
-  def runWithProgress(task: vscode.Task): Future[vscode.TaskProcessEndEvent] = {
-    runTasksWithProgress(Seq(task), task.name).map(_.head)
-  }
-
+  /** run a PlatformIO task and focus the first error if it occurs
+    *
+    * @param task
+    *   The PlatformIO task to run, likely created with `taskPioRun`.
+    * @param projectDir
+    * @return
+    */
   def runWithProgressAndFocusFirstError(
       task: vscode.Task,
       projectDir: String
   ): Future[vscode.TaskProcessEndEvent] =
-    runWithProgress(task).flatMap { result =>
+    runTasksWithProgress(Seq(task), task.name).flatMap { resultSeq =>
+      val result = resultSeq.head
       val waitForDiagnostics =
         if (result.exitCode.toOption.exists(_ != 0))
           waitForProjectErrors(projectDir, attemptsRemaining = 40)
@@ -83,7 +79,7 @@ object pioTasks {
       completed: Seq[vscode.TaskProcessEndEvent] = Seq.empty
   ): Future[Seq[vscode.TaskProcessEndEvent]] =
     remaining match {
-      case Seq() => Future.successful(completed)
+      case Seq()        => Future.successful(completed)
       case task +: next =>
         executeTaskAndWait(task, token).flatMap { result =>
           val allCompleted = completed :+ result
@@ -115,12 +111,10 @@ object pioTasks {
       js.undefined,
       js.undefined
     )
-    val cancellationSubscription = token.onCancellationRequested(
-      _ => {
-        cancellationRequested = true
-        execution.foreach(_.terminate())
-      }
-    )
+    val cancellationSubscription = token.onCancellationRequested(_ => {
+      cancellationRequested = true
+      execution.foreach(_.terminate())
+    })
 
     vscode.tasks
       .executeTask(task)
@@ -136,12 +130,6 @@ object pioTasks {
         cancellationSubscription.dispose()
       }
   }
-
-  def runAndFocusFirstError(
-      task: vscode.Task,
-      projectDir: String
-  ): Future[Unit] =
-    runWithProgressAndFocusFirstError(task, projectDir).map(_ => ())
 
   /** Focuses the first compiler error in the given PlatformIO project.
     *

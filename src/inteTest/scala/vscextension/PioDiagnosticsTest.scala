@@ -187,7 +187,7 @@ object PioDiagnosticsTest {
         val task = pioTasks.taskPioRun(projectDir)
 
         pioTasks
-          .runAndFocusFirstError(task, projectDir)
+          .runWithProgressAndFocusFirstError(task, projectDir)
           .flatMap(_ => waitForCompilerDiagnostic(attemptsRemaining = 40))
           .map { _ =>
             val diagnostics = vscode.languages

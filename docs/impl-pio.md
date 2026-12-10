@@ -71,6 +71,8 @@ Arduino.h(189, 10): Error occurred here"
 - clang/clangd integration: many errors with PowerManagement.hpp. investigate this
 - elaborate on your first option
 - find references seem to not work for like, namespace PowerManagement, with clang/clangd.(no further investigation as it's clang/clangd issue)
+- npm test has errs. investigate, show your plans, don't code yet. run `npm test` to see it first.(java.util.concurrent.TimeoutException: test timed out after 30 seconds, java.lang.IllegalStateException: Could not start PlatformIO: Error: spawn pio ENOENT)
+- how to improve the stack traces for `npm test` so it points to scala source files? 
 
 
 ## other issues
