@@ -246,15 +246,17 @@ object PioDiagnosticsTest {
             val diagnostics = vscode.languages
               .getDiagnostics(sourceUri)
               .iterator
+              .filter(_.source.toOption.contains("pio-scala"))
               .toSeq
             val error =
               diagnostics.find(_.message.contains("was not declared"))
             val availableDiagnostics = vscode.languages
               .getDiagnostics()
               .iterator
-              .map { entry =>
-                val messages = entry._2.iterator.map(_.message).mkString("; ")
-                s"${entry._1.fsPath}: $messages"
+              .flatMap { entry =>
+                entry._2.iterator
+                  .filter(_.source.toOption.contains("pio-scala"))
+                  .map(diagnostic => s"${entry._1.fsPath}: ${diagnostic.message}")
               }
               .mkString(" | ")
 

@@ -197,8 +197,6 @@ object pioTasks {
 }
 
 final class PioTaskErrorFocuser(projectDir: String) {
-  // TODO: only include errors from this extension
-
   private var focused = false
   private var subscription: Option[vscode.Disposable] = None
   private val focusCompleted = Promise[Unit]()
@@ -267,7 +265,10 @@ final class PioTaskErrorFocuser(projectDir: String) {
         vscode.languages
           .getDiagnostics(uri)
           .iterator
-          .filter(_.severity == vscode.DiagnosticSeverity.Error)
+          .filter { diagnostic =>
+            diagnostic.severity == vscode.DiagnosticSeverity.Error &&
+            diagnostic.source.toOption.contains("pio-scala")
+          }
           .map(uri -> _)
       }
       .take(1)
