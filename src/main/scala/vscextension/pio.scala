@@ -6,6 +6,7 @@ import scala.concurrent.ExecutionContext.Implicits.global
 import scala.concurrent.Future
 import scala.concurrent.Promise
 import scala.scalajs.js
+import vscextension.pioTasks.runAndFocusError
 
 /** the wrapper for pio commands
   */
@@ -149,6 +150,9 @@ object pio {
   def uploadAndMonitor(argument: Any): Unit = {
     val request = argument.asInstanceOf[UploadAndMonitorReq]
     val task = pioUploadAndMonitorTask(request.projectDir, request.environment)
+
+    runAndFocusError(task, request.projectDir)
+
     val errorFocuser = new PioTaskErrorFocuser(request.projectDir)
 
     monitorTaskController

@@ -11,34 +11,19 @@ import scala.util.Success
 object pioBuild {
   def buildProject(): Unit = {
     val projDir =
-      pioProjectDiscovery
-        .findProjectDirs()
+      pioProject
+        .getProjectDir()
 
     projDir
       .onComplete {
         case Success(projectDirs) =>
           projectDirs match {
-            case Seq() =>
+            case Some(projectDir) =>
+              runBuild(projectDir)
+            case None =>
               vscode.window.showErrorMessage(
                 "pio-scala: No PlatformIO project found. Open a workspace containing platformio.ini."
               )
-            case Seq(projectDir) =>
-              runBuild(projectDir)
-            case dirs =>
-              pioProjectDiscovery
-                .selectProject(
-                  dirs,
-                  "Select PlatformIO project to build",
-                  "Choose a project containing platformio.ini"
-                )
-                .onComplete {
-                  case Success(Some(projectDir)) => runBuild(projectDir)
-                  case Success(None)             => ()
-                  case Failure(error)            =>
-                    vscode.window.showErrorMessage(
-                      s"pio-scala: Could not select a PlatformIO project: $error"
-                    )
-                }
           }
         case Failure(error) =>
           vscode.window.showErrorMessage(

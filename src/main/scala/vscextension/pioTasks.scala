@@ -196,7 +196,9 @@ object pioTasks {
 
 }
 
-private[vscextension] final class PioTaskErrorFocuser(projectDir: String) {
+final class PioTaskErrorFocuser(projectDir: String) {
+  // TODO: only include errors from this extension
+
   private var focused = false
   private var subscription: Option[vscode.Disposable] = None
   private val focusCompleted = Promise[Unit]()

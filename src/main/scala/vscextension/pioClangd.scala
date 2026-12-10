@@ -31,28 +31,25 @@ object pioClangd {
       cliOutput: String
   )
 
-  def importCompilationDatabase(): Unit =
-    pioProjectDiscovery
-      .findProjectDirs()
-      .flatMap { projectDirs =>
-        if (projectDirs.isEmpty)
-          Future.failed(
-            new IllegalStateException(
-              "No PlatformIO project found. Open a workspace containing platformio.ini."
-            )
+  /** starts the clangd import process
+    *
+    * @throws IllegalStateException
+    *   if no PlatformIO project is found
+    */
+  def clangImport(): Unit = {
+    val projDir =
+      pioProject
+        .getProjectDir()
+
+    projDir
+      .flatMap {
+        case Some(projectDir) =>
+          setClangEnv(projectDir).map(_.map(projectDir -> _))
+        case None =>
+          vscode.window.showErrorMessage(
+            "pio-scala: No PlatformIO project found. Open a workspace containing platformio.ini."
           )
-        else
-          pioProjectDiscovery
-            .selectProject(
-              projectDirs,
-              "Select PlatformIO project for clangd",
-              "Choose a project to prepare for clangd"
-            )
-            .flatMap {
-              case Some(projectDir) =>
-                chooseEnvironment(projectDir).map(_.map(projectDir -> _))
-              case None => Future.successful(None)
-            }
+          Future.successful(None)
       }
       .flatMap {
         case Some((projectDir, environment)) =>
@@ -64,6 +61,7 @@ object pioClangd {
       .foreach { error =>
         vscode.window.showErrorMessage(s"pio-scala clangd import failed: $error")
       }
+  }
 
   def prepareDatabase(projectDir: String, environment: String): Future[ImportReport] =
     runCompiledbWithProgress(projectDir, environment).flatMap { cliOutput =>
@@ -231,7 +229,7 @@ object pioClangd {
           }
     }
 
-  private def chooseEnvironment(projectDir: String): Future[Option[String]] =
+  private def setClangEnv(projectDir: String): Future[Option[String]] =
     vscode.workspace
       .openTextDocument(
         vscode.Uri.file(pathMod.join(projectDir, "platformio.ini"))

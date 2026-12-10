@@ -20,7 +20,7 @@ object commands {
         (pioCommands.buildProject, (_: Any) => pioBuild.buildProject()),
         (
           pioCommands.importClangdCompilationDatabase,
-          (_: Any) => pioClangd.importCompilationDatabase()
+          (_: Any) => pioClangd.clangImport()
         ),
         ("extension.helloWorld", (arg: Any) => showHello(arg))
       )
