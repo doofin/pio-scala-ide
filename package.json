@@ -72,6 +72,26 @@
                 "properties": {}
             }
         ],
+        "problemMatchers": [
+            {
+                "name": "pio-scala-gcc",
+                "label": "PlatformIO GCC",
+                "owner": "pio-scala",
+                "source": "pio-scala",
+                "fileLocation": [
+                    "relative",
+                    "${workspaceFolder}"
+                ],
+                "pattern": {
+                    "regexp": "^(.*):(\\d+):(\\d+):\\s*(fatal error|error|warning):\\s*(.*)$",
+                    "file": 1,
+                    "line": 2,
+                    "column": 3,
+                    "severity": 4,
+                    "message": 5
+                }
+            }
+        ],
         "menus": {
             "file/newFile": [
                 {

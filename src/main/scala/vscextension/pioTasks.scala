@@ -9,6 +9,8 @@ import scala.scalajs.js.JSConverters.*
 import typings.node.pathMod
 import typings.vscode.mod as vscode
 import vscextension.facade.vscodeUtils
+import typings.node.global.console
+import vscextension.facade.vscodeUtils.consoleLog
 
 object pioTasks {
   private val taskType = "pio-scala-build"
@@ -43,7 +45,7 @@ object pioTasks {
       projectDir: String
   ): Future[vscode.TaskProcessEndEvent] = {
     val focuser = new PioTaskErrorFocuser(projectDir)
-    focuser.start()
+    focuser.startListenErr()
 
     runTasksWithProgress(Seq(task), task.name).flatMap { resultSeq =>
       val result = resultSeq.head
@@ -197,7 +199,6 @@ object pioTasks {
 }
 
 final class PioTaskErrorFocuser(projectDir: String) {
-  private var focused = false
   private var subscription: Option[vscode.Disposable] = None
   private val focusCompleted = Promise[Unit]()
   private val graceCompleted = Promise[Unit]()
@@ -205,15 +206,22 @@ final class PioTaskErrorFocuser(projectDir: String) {
 
   def completed: Future[Unit] = focusCompleted.future
 
-  def start(): Unit =
-    if (subscription.isEmpty)
-      subscription = Some(
-        vscode.languages.onDidChangeDiagnostics(
-          event => onDiagnosticsChanged(event),
-          js.undefined,
-          js.undefined
-        )
+  /** Starts listening for diagnostic changes to focus the first error.
+    */
+  def startListenErr(): Unit = {
+    consoleLog(s"Starting to listen for errors in project $projectDir")
+    subscription = Some(
+      vscode.languages.onDidChangeDiagnostics(
+        { event =>
+          getFirstError(event).foreach { case (uri, diagnostic) =>
+            focusToDiag(uri, diagnostic)
+          }
+        },
+        js.undefined,
+        js.undefined
       )
+    )
+  }
 
   def onTaskEnded(): Unit =
     if (!graceStarted) {
@@ -230,24 +238,19 @@ final class PioTaskErrorFocuser(projectDir: String) {
   }
 
   def dispose(): Unit = {
+    consoleLog(s"Disposing error focuser for project $projectDir")
     subscription.foreach(_.dispose())
     subscription = None
   }
 
   def focusExistingError(): Unit =
-    if (!focused)
-      pioDiagnostics.errors(projectDir).headOption.foreach { case (uri, diagnostic) =>
-        focus(uri, diagnostic)
-      }
+    pioDiagnostics.errors(projectDir).headOption.foreach { case (uri, diagnostic) =>
+      focusToDiag(uri, diagnostic)
+    }
 
-  private def onDiagnosticsChanged(event: vscode.DiagnosticChangeEvent): Unit =
-    if (!focused)
-      firstReportedError(event).foreach { case (uri, diagnostic) =>
-        focus(uri, diagnostic)
-      }
-
-  private def focus(uri: vscode.Uri, diagnostic: vscode.Diagnostic): Unit = {
-    focused = true
+  /** Focuses the editor to the specified diagnostic.
+    */
+  def focusToDiag(uri: vscode.Uri, diagnostic: vscode.Diagnostic): Unit = {
     pioTasks
       .focusEditor(uri, diagnostic.range)
       .onComplete { result =>
@@ -256,24 +259,30 @@ final class PioTaskErrorFocuser(projectDir: String) {
       }
   }
 
-  private def firstReportedError(
+  /** get the first error from the diagnostic change event
+    *
+    * @param event
+    * @return
+    */
+  private def getFirstError(
       event: vscode.DiagnosticChangeEvent
-  ): Option[(vscode.Uri, vscode.Diagnostic)] =
-    event.uris.iterator
-      .filter(uri => isInProject(uri.fsPath))
-      .flatMap { uri =>
-        vscode.languages
-          .getDiagnostics(uri)
-          .iterator
-          .filter { diagnostic =>
-            diagnostic.severity == vscode.DiagnosticSeverity.Error &&
-            diagnostic.source.toOption.contains("pio-scala")
-          }
-          .map(uri -> _)
-      }
-      .take(1)
-      .toSeq
-      .headOption
+  ): Option[(vscode.Uri, vscode.Diagnostic)] = {
+    val errs =
+      event.uris.toSeq
+        .filter(uri => isInProject(uri.fsPath))
+        .flatMap { uri =>
+          vscode.languages
+            .getDiagnostics(uri)
+            .iterator
+            .filter { dg =>
+              dg.severity == vscode.DiagnosticSeverity.Error &&
+              dg.source.toOption.contains("pio-scala")
+            }
+            .map(uri -> _)
+        }
+
+    errs.headOption
+  }
 
   private def isInProject(path: String): Boolean = {
     val relativePath = pathMod.relative(projectDir, path)

@@ -93,10 +93,10 @@ class PioTaskProgressTest extends FunSuite {
     val replacement = monitorTask("pio-scala replacement monitor test")
     val testResult =
       controller
-        .start(first)
+        .startTask(first, None)
         .flatMap { _ =>
           assert(vscode.tasks.taskExecutions.iterator.exists(_.task.name == first.name))
-          controller.start(replacement)
+          controller.startTask(replacement, None)
         }
         .map { _ =>
           val runningNames = vscode.tasks.taskExecutions.iterator.map(_.task.name).toSeq
@@ -106,9 +106,9 @@ class PioTaskProgressTest extends FunSuite {
 
     testResult
       .transformWith {
-        case Success(_)     => controller.terminateRunning()
+        case Success(_)     => controller.stopPrevIfRunning()
         case Failure(error) =>
-          controller.terminateRunning().flatMap(_ => Future.failed(error))
+          controller.stopPrevIfRunning().flatMap(_ => Future.failed(error))
       }
       .andThen { case _ =>
         nodeColonfsMod.rmdirSync(tempDirectory)
@@ -171,11 +171,13 @@ object PioDiagnosticsTest {
 
       test("focuses gcc matcher errors from the combined upload and monitor task") { () =>
         val projectDir = IntegrationTestResources.project("32f401")
+        val workspaceRoot = vscode.workspace.rootPath.get
         val tempDirectory =
           nodeColonfsMod
             .mkdtempSync(pathMod.join(osMod.tmpdir(), "pio-scala-combined-task-"))
             .toString
         val sourcePath = pathMod.join(projectDir, "src", "main.cpp")
+        val matcherSourcePath = pathMod.relative(workspaceRoot, sourcePath)
         val ttyPath = pathMod.join(tempDirectory, "stdin-is-tty")
 
         val task = new vscode.Task(
@@ -187,15 +189,17 @@ object PioDiagnosticsTest {
             "node",
             js.Array(
               "-e",
-              s"require('fs').writeFileSync(process.argv[1], String(process.stdin.isTTY)); console.log('$sourcePath:2:3: error: synthetic matcher failure'); setTimeout(() => {}, 1800)",
+              s"require('fs').writeFileSync(process.argv[1], String(process.stdin.isTTY)); console.log('$matcherSourcePath:2:3: error: synthetic matcher failure'); setTimeout(() => {}, 1800)",
               ttyPath
             ),
             vscode.ProcessExecutionOptions().setCwd(projectDir)
           ),
-          problemMatchers = js.Array("$gcc")
+          problemMatchers = js.Array("$pio-scala-gcc")
         )
         val errorFocuser = new PioTaskErrorFocuser(projectDir)
+
         val controller = new PioMonitorTaskController()
+
         val taskEnded = Promise[Unit]()
         val taskEndSubscription = vscode.tasks.onDidEndTaskProcess(
           event =>
@@ -206,7 +210,7 @@ object PioDiagnosticsTest {
         )
 
         controller
-          .start(task, errorFocuser)
+          .startTask(task, Some(errorFocuser))
           .flatMap { _ =>
             waitForFocus(errorFocuser, timeoutMillis = 2500)
           }

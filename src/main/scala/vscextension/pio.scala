@@ -11,7 +11,6 @@ import vscextension.pioTasks.runAndFocusError
 /** the wrapper for pio commands
   */
 object pio {
-  private val monitorTaskController = new PioMonitorTaskController()
 
   /** Runs a PlatformIO command with the specified arguments and working directory.
     *
@@ -111,15 +110,14 @@ object pio {
         js.Array("run", "-e", environment, "-t", "upload", "-t", "monitor"),
         vscode.ProcessExecutionOptions().setCwd(projectDir)
       ),
-      problemMatchers = js.Array("$gcc")
+      problemMatchers = js.Array("$pio-scala-gcc")
     )
 
   /** vsc command to upload the filesystem image
     *
     * @param argument
     */
-  def uploadFSCommand(argument: Any): Unit = {
-    val request = argument.asInstanceOf[UploadFSReq]
+  def uploadFSCommand(request: UploadFSReq): Unit = {
     val tasks = Seq(
       pioFilesystemTask(request.projectDir, request.environment, isBuildOrWrite = true),
       pioFilesystemTask(request.projectDir, request.environment, isBuildOrWrite = false)
@@ -147,16 +145,21 @@ object pio {
     *
     * Uploads and monitors the firmware for the specified project and environment.
     */
-  def uploadAndMonitor(argument: Any): Unit = {
-    val request = argument.asInstanceOf[UploadAndMonitorReq]
+  def uploadAndMonitor(request: UploadAndMonitorReq): Unit = {
     val task = pioUploadAndMonitorTask(request.projectDir, request.environment)
 
-    runAndFocusError(task, request.projectDir)
-
+// focus is not working
     val errorFocuser = new PioTaskErrorFocuser(request.projectDir)
 
+    taskUtils.startTask(
+      task,
+      { () =>
+        errorFocuser.startListenErr()
+      }
+    )
+    /*
     monitorTaskController
-      .start(task, errorFocuser)
+      .startTask(task, Some(errorFocuser))
       .map { _ =>
         vscode.window.showInformationMessage(
           s"Upload & Monitor: ${request.environment} started"
@@ -167,133 +170,7 @@ object pio {
         vscode.window.showErrorMessage(
           s"Upload & Monitor: ${request.environment}: $error"
         )
-      }
+      } */
   }
 
-}
-
-private[vscextension] final class PioMonitorTaskController {
-  private final case class RunningTask(
-      execution: vscode.TaskExecution,
-      ended: Future[Unit],
-      endSubscriptions: Seq[vscode.Disposable]
-  )
-
-  private var runningTask: Option[RunningTask] = None
-  private var errorFocuser: Option[PioTaskErrorFocuser] = None
-
-  def terminateRunning(): Future[Unit] =
-    runningTask match {
-      case None =>
-        Future.successful(())
-      case Some(running) if !isRunning(running.execution) =>
-        clear(running.execution)
-        Future.successful(())
-      case Some(running) =>
-        currentExecution(running.execution.task.name) match {
-          case Some(active) =>
-            active.terminate()
-            running.ended.map { _ =>
-              clear(running.execution)
-              ()
-            }
-          case None =>
-            clear(running.execution)
-            Future.successful(())
-        }
-    }
-
-  def start(task: vscode.Task): Future[Unit] =
-    startTask(task, None)
-
-  def start(task: vscode.Task, focuser: PioTaskErrorFocuser): Future[Unit] =
-    startTask(task, Some(focuser))
-
-  private def startTask(
-      task: vscode.Task,
-      focuser: Option[PioTaskErrorFocuser]
-  ): Future[Unit] =
-    terminateRunning().flatMap { _ =>
-      errorFocuser.foreach(_.dispose())
-      errorFocuser = focuser
-      focuser.foreach(_.start())
-
-      val ended = Promise[Unit]()
-      var execution: Option[vscode.TaskExecution] = None
-      var startedExecution: Option[vscode.TaskExecution] = None
-      var endedBeforeExecution = false
-      var taskEnded = false
-
-      def finishTask(): Unit =
-        if (!taskEnded) {
-          taskEnded = true
-          focuser.foreach(_.onTaskEnded())
-          ended.trySuccess(())
-        }
-
-      def isThisTask(active: vscode.TaskExecution): Boolean =
-        active.task.name == task.name
-
-      val processEndSubscription = vscode.tasks.onDidEndTaskProcess(
-        event =>
-          if (isThisTask(event.execution)) {
-            if (execution.isDefined) finishTask()
-            else endedBeforeExecution = true
-          },
-        js.undefined,
-        js.undefined
-      )
-      val taskEndSubscription = vscode.tasks.onDidEndTask(
-        event =>
-          if (isThisTask(event.execution)) {
-            if (execution.isDefined) finishTask()
-            else endedBeforeExecution = true
-          },
-        js.undefined,
-        js.undefined
-      )
-      val taskStartSubscription = vscode.tasks.onDidStartTask(
-        event =>
-          if (event.execution.task.name == task.name)
-            startedExecution = Some(event.execution),
-        js.undefined,
-        js.undefined
-      )
-      val subscriptions =
-        Seq(processEndSubscription, taskEndSubscription, taskStartSubscription)
-
-      def disposeSubscriptions(): Unit =
-        subscriptions.foreach(_.dispose())
-
-      vscode.tasks
-        .executeTask(task)
-        .toFuture
-        .map { returnedExecution =>
-          val active = startedExecution.getOrElse(returnedExecution)
-          execution = Some(active)
-          runningTask = Some(RunningTask(active, ended.future, subscriptions))
-          if (endedBeforeExecution || !isRunning(active)) finishTask()
-          ended.future.foreach(_ => clear(active))
-          ()
-        }
-        .recoverWith { case error =>
-          disposeSubscriptions()
-          focuser.foreach(_.dispose())
-          Future.failed(error)
-        }
-    }
-
-  private def isRunning(execution: vscode.TaskExecution): Boolean =
-    currentExecution(execution.task.name).isDefined
-
-  private def currentExecution(taskName: String): Option[vscode.TaskExecution] =
-    vscode.tasks.taskExecutions.iterator.find(_.task.name == taskName)
-
-  private def clear(execution: vscode.TaskExecution): Unit =
-    runningTask match {
-      case Some(running) if running.execution == execution =>
-        runningTask = None
-        running.endSubscriptions.foreach(_.dispose())
-      case _ => ()
-    }
 }

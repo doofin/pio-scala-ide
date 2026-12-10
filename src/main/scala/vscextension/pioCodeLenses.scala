@@ -41,11 +41,11 @@ object pioCodeLenses {
       vscode.languages.registerCodeLensProvider(selector, provider),
       vscode.commands.registerCommand(
         uploadCommand,
-        uploadFSCommand _
+        (x => uploadFSCommand(x.asInstanceOf[UploadFSReq]))
       ),
       vscode.commands.registerCommand(
         pioCommands.uploadAndMonitor,
-        uploadAndMonitor _
+        (x => uploadAndMonitor(x.asInstanceOf[UploadAndMonitorReq]))
       )
     )
   }
