@@ -40,7 +40,7 @@ object pioCodeLenses {
     context.pushDisposables(
       vscode.languages.registerCodeLensProvider(selector, provider),
       vscode.commands.registerCommand(
-        uploadCommand,
+        pioCommands.uploadFilesystemImage,
         (x => uploadFSCommand(x.asInstanceOf[UploadFSReq]))
       ),
       vscode.commands.registerCommand(
@@ -94,7 +94,7 @@ object pioCodeLenses {
             vscode
               .Command(
                 title = "Build & Write FS",
-                command = uploadCommand
+                command = pioCommands.uploadFilesystemImage
               )
               .setArguments(js.Array(UploadFSReq(projectDir, environment)))
           ),

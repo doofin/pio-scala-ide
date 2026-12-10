@@ -11,6 +11,7 @@ import typings.vscode.mod as vscode
 import vscextension.facade.vscodeUtils
 import typings.node.global.console
 import vscextension.facade.vscodeUtils.consoleLog
+import vscextension.PioTaskDiagnostics.getErrorsInProject
 
 object pioTasks {
   private val taskType = "pio-scala-build"
@@ -149,43 +150,26 @@ object pioTasks {
     *   are found.
     */
   def focusFirstError(projectDir: String): Future[Unit] =
-    PioTaskDiagnostics.errorsInProject(projectDir).headOption match {
+    PioTaskDiagnostics.getErrorsInProject(projectDir).headOption match {
       case Some((uri, diagnostic)) =>
         vscUtils.openAndfocusDoc(uri, diagnostic.range)
       case None => Future.successful(())
     }
 }
 
-private[vscextension] object PioTaskDiagnostics {
-  def errorsInProject(projectDir: String): Seq[(vscode.Uri, vscode.Diagnostic)] =
+object PioTaskDiagnostics {
+  def getErrorsInProject(projectDir: String): Seq[(vscode.Uri, vscode.Diagnostic)] =
     vscode.languages
       .getDiagnostics()
-      .iterator
-      .flatMap { entry =>
-        if (isInProject(projectDir, entry._1.fsPath))
-          entry._2.iterator
-            .filter(isPioError)
-            .map(entry._1 -> _)
-        else Iterator.empty
-      }
       .toSeq
-
-  def firstError(
-      projectDir: String,
-      uris: Iterator[vscode.Uri]
-  ): Option[(vscode.Uri, vscode.Diagnostic)] =
-    uris
-      .filter(uri => isInProject(projectDir, uri.fsPath))
-      .flatMap { uri =>
-        vscode.languages
-          .getDiagnostics(uri)
-          .iterator
+      .flatMap { x =>
+        val (uri, diags) = (x._1, x._2)
+        if (isInProject(projectDir, uri.fsPath))
+        then diags.toSeq
           .filter(isPioError)
-          .map(uri -> _)
+          .map(x => (uri, x))
+        else Seq.empty
       }
-      .take(1)
-      .toSeq
-      .headOption
 
   private def isPioError(diagnostic: vscode.Diagnostic): Boolean =
     diagnostic.severity == vscode.DiagnosticSeverity.Error &&
@@ -214,7 +198,7 @@ final class PioTaskErrorFocuser(projectDir: String) {
     subscription = Some(
       vscode.languages.onDidChangeDiagnostics(
         { event =>
-          getFirstError(event).foreach { case (uri, diagnostic) =>
+          getErrorsInProject(projectDir).headOption.foreach { case (uri, diagnostic) =>
             focusToDiag(uri, diagnostic)
           }
         },
@@ -245,7 +229,7 @@ final class PioTaskErrorFocuser(projectDir: String) {
   }
 
   def focusExistingError(): Unit =
-    PioTaskDiagnostics.errorsInProject(projectDir).headOption.foreach { case (uri, diagnostic) =>
+    PioTaskDiagnostics.getErrorsInProject(projectDir).headOption.foreach { case (uri, diagnostic) =>
       focusToDiag(uri, diagnostic)
     }
 
@@ -260,13 +244,4 @@ final class PioTaskErrorFocuser(projectDir: String) {
       }
   }
 
-  /** get the first error from the diagnostic change event
-    *
-    * @param event
-    * @return
-    */
-  private def getFirstError(
-      event: vscode.DiagnosticChangeEvent
-  ): Option[(vscode.Uri, vscode.Diagnostic)] =
-    PioTaskDiagnostics.firstError(projectDir, event.uris.iterator)
 }

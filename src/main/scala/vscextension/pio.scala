@@ -3,10 +3,8 @@ package vscextension
 import typings.vscode.mod as vscode
 
 import scala.concurrent.ExecutionContext.Implicits.global
-import scala.concurrent.Future
-import scala.concurrent.Promise
 import scala.scalajs.js
-import vscextension.pioTasks.runAndFocusError
+import scala.scalajs.js.JSConverters.*
 
 /** the wrapper for pio commands
   */
@@ -22,7 +20,11 @@ object pio {
     *   a ProcessExecution instance representing the PlatformIO command
     */
   def runPio(args: Seq[String], cwd: String) = {
-    pioTaskExecution.pio(args, cwd)
+    new vscode.ProcessExecution(
+      "pio",
+      args.toJSArray,
+      vscode.ProcessExecutionOptions().setCwd(cwd)
+    )
   }
 
   @js.native
@@ -56,8 +58,6 @@ object pio {
         .asInstanceOf[UploadAndMonitorReq]
     }
   }
-
-  val uploadCommand = pioCommands.uploadFilesystemImage
 
   /** Creates a VS Code task for building or writing the filesystem image based on the specified
     * parameters.
@@ -106,10 +106,9 @@ object pio {
       scope = vscode.TaskScope.Workspace,
       name = s"Upload & Monitor: $environment",
       source = "pio-scala",
-      execution = new vscode.ProcessExecution(
-        "pio",
-        js.Array("run", "-e", environment, "-t", "upload", "-t", "monitor"),
-        vscode.ProcessExecutionOptions().setCwd(projectDir)
+      execution = runPio(
+        Seq("run", "-e", environment, "-t", "upload", "-t", "monitor"),
+        projectDir
       ),
       problemMatchers = js.Array("$pio-scala-gcc")
     )
@@ -158,20 +157,7 @@ object pio {
         errorFocuser.startListenErr()
       }
     )
-    /*
-    monitorTaskController
-      .startTask(task, Some(errorFocuser))
-      .map { _ =>
-        vscode.window.showInformationMessage(
-          s"Upload & Monitor: ${request.environment} started"
-        )
-        ()
-      }
-      .foreach { error =>
-        vscode.window.showErrorMessage(
-          s"Upload & Monitor: ${request.environment}: $error"
-        )
-      } */
+
   }
 
 }
