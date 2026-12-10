@@ -28,7 +28,8 @@ object pioTasks {
       scope = vscode.TaskScope.Workspace,
       name = s"Build PlatformIO Project: ${pathMod.basename(projectDir)}",
       source = "pio-scala",
-      execution = pio.runPio(Seq("run"), projectDir)
+      execution = pio.runPio(Seq("run"), projectDir),
+      problemMatchers = js.Array("$pio-scala-gcc")
     )
 
   /** run a PlatformIO task and focus the first error if it occurs
@@ -148,54 +149,54 @@ object pioTasks {
     *   are found.
     */
   def focusFirstError(projectDir: String): Future[Unit] =
-    getErrors(projectDir).headOption match {
+    PioTaskDiagnostics.errorsInProject(projectDir).headOption match {
       case Some((uri, diagnostic)) =>
-        focusEditor(uri, diagnostic.range)
+        vscUtils.openAndfocusDoc(uri, diagnostic.range)
       case None => Future.successful(())
     }
+}
 
-  /** open and focus to the document
-    *
-    * This is a bit problematic that it may only work at 2nd attempt
-    *
-    * @param uri
-    *   The range within the document to focus.
-    * @return
-    *   A Future that completes when the editor has been focused.
-    */
-  def focusEditor(uri: vscode.Uri, range: vscode.Range) = {
-    vscodeUtils.showMessageAndLog(s"Focusing editor for $uri")
-    vscode.workspace
-      .openTextDocument(uri)
-      .toFuture
-      .flatMap { doc =>
-        val opts = vscode
-          .TextDocumentShowOptions()
-          .setPreview(false)
-          .setViewColumn(vscode.ViewColumn.Active)
-          .setPreserveFocus(false)
-        vscode.window.showTextDocument(doc, opts).toFuture
+private[vscextension] object PioTaskDiagnostics {
+  def errorsInProject(projectDir: String): Seq[(vscode.Uri, vscode.Diagnostic)] =
+    vscode.languages
+      .getDiagnostics()
+      .iterator
+      .flatMap { entry =>
+        if (isInProject(projectDir, entry._1.fsPath))
+          entry._2.iterator
+            .filter(isPioError)
+            .map(entry._1 -> _)
+        else Iterator.empty
       }
-      .map { editor =>
-        val selection =
-          new vscode.Selection(range.start, range.start)
-        editor.selection = selection
-        editor.revealRange(selection)
+      .toSeq
+
+  def firstError(
+      projectDir: String,
+      uris: Iterator[vscode.Uri]
+  ): Option[(vscode.Uri, vscode.Diagnostic)] =
+    uris
+      .filter(uri => isInProject(projectDir, uri.fsPath))
+      .flatMap { uri =>
+        vscode.languages
+          .getDiagnostics(uri)
+          .iterator
+          .filter(isPioError)
+          .map(uri -> _)
       }
+      .take(1)
+      .toSeq
+      .headOption
+
+  private def isPioError(diagnostic: vscode.Diagnostic): Boolean =
+    diagnostic.severity == vscode.DiagnosticSeverity.Error &&
+      diagnostic.source.toOption.contains("pio-scala")
+
+  private def isInProject(projectDir: String, path: String): Boolean = {
+    val relativePath = pathMod.relative(projectDir, path)
+    !pathMod.isAbsolute(relativePath) &&
+    relativePath != ".." &&
+    !relativePath.startsWith(s"..${pathMod.sep}")
   }
-
-  /** Retrieves all errors for the given project directory.
-    *
-    * @param projectDir
-    *   The root directory of the project.
-    * @return
-    *   seq of (vscode.Uri, vscode.Diagnostic)
-    */
-  private def getErrors(
-      projectDir: String
-  ): Seq[(vscode.Uri, vscode.Diagnostic)] =
-    pioDiagnostics.errors(projectDir)
-
 }
 
 final class PioTaskErrorFocuser(projectDir: String) {
@@ -244,15 +245,15 @@ final class PioTaskErrorFocuser(projectDir: String) {
   }
 
   def focusExistingError(): Unit =
-    pioDiagnostics.errors(projectDir).headOption.foreach { case (uri, diagnostic) =>
+    PioTaskDiagnostics.errorsInProject(projectDir).headOption.foreach { case (uri, diagnostic) =>
       focusToDiag(uri, diagnostic)
     }
 
   /** Focuses the editor to the specified diagnostic.
     */
   def focusToDiag(uri: vscode.Uri, diagnostic: vscode.Diagnostic): Unit = {
-    pioTasks
-      .focusEditor(uri, diagnostic.range)
+    vscUtils
+      .openAndfocusDoc(uri, diagnostic.range)
       .onComplete { result =>
         focusCompleted.tryComplete(result)
         dispose()
@@ -266,28 +267,6 @@ final class PioTaskErrorFocuser(projectDir: String) {
     */
   private def getFirstError(
       event: vscode.DiagnosticChangeEvent
-  ): Option[(vscode.Uri, vscode.Diagnostic)] = {
-    val errs =
-      event.uris.toSeq
-        .filter(uri => isInProject(uri.fsPath))
-        .flatMap { uri =>
-          vscode.languages
-            .getDiagnostics(uri)
-            .iterator
-            .filter { dg =>
-              dg.severity == vscode.DiagnosticSeverity.Error &&
-              dg.source.toOption.contains("pio-scala")
-            }
-            .map(uri -> _)
-        }
-
-    errs.headOption
-  }
-
-  private def isInProject(path: String): Boolean = {
-    val relativePath = pathMod.relative(projectDir, path)
-    !pathMod.isAbsolute(relativePath) &&
-    relativePath != ".." &&
-    !relativePath.startsWith(s"..${pathMod.sep}")
-  }
+  ): Option[(vscode.Uri, vscode.Diagnostic)] =
+    PioTaskDiagnostics.firstError(projectDir, event.uris.iterator)
 }

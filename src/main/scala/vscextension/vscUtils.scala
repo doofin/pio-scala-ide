@@ -10,8 +10,9 @@ import scala.concurrent.ExecutionContext.Implicits.global
 import scala.concurrent.Future
 import scala.concurrent.Promise
 import scala.scalajs.js
+import com.ecofunctor.vsc.facade.vscodeUtils
 
-object taskUtils {
+object vscUtils {
 
   private def taskEqu(a: vscode.Task, b: vscode.Task): Boolean = {
     a.name == b.name && a.definition.`type` == b.definition.`type`
@@ -40,5 +41,35 @@ object taskUtils {
       yield exec
 
     program.foreach(_ => startCb())
+  }
+
+  /** open and focus to the document
+    *
+    * @param uri
+    *   The URI of the document to open and focus.
+    * @param range
+    *   The range within the document to focus.
+    * @return
+    *   A Future that completes when the editor has been focused.
+    */
+  def openAndfocusDoc(uri: vscode.Uri, range: vscode.Range) = {
+    vscodeUtils.showMessageAndLog(s"Focusing editor for $uri")
+    vscode.workspace
+      .openTextDocument(uri)
+      .toFuture
+      .flatMap { doc =>
+        val opts = vscode
+          .TextDocumentShowOptions()
+          .setPreview(false)
+          .setViewColumn(vscode.ViewColumn.Active)
+          .setPreserveFocus(false)
+        vscode.window.showTextDocument(doc, opts).toFuture
+      }
+      .map { editor =>
+        val selection =
+          new vscode.Selection(range.start, range.start)
+        editor.selection = selection
+        editor.revealRange(selection)
+      }
   }
 }

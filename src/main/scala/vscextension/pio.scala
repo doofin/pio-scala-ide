@@ -86,7 +86,8 @@ object pio {
       execution = runPio(
         Seq("run", "--environment", environment, "--target", target),
         projectDir
-      )
+      ),
+      problemMatchers = js.Array("$pio-scala-gcc")
     )
   }
 
@@ -151,7 +152,7 @@ object pio {
 // focus is not working
     val errorFocuser = new PioTaskErrorFocuser(request.projectDir)
 
-    taskUtils.startTask(
+    vscUtils.startTask(
       task,
       { () =>
         errorFocuser.startListenErr()

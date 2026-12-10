@@ -14,7 +14,6 @@ object extensionMain {
   @JSExportTopLevel("activate") // Exports the function to javascript so that VSCode can load it
   def activate(context: vscode.ExtensionContext): Unit = {
     // showMessageAndLog("pio")
-    pioDiagnostics.register(context)
 
     // register all commands
     commands.registerAllCommands(context)

@@ -6,7 +6,6 @@ import scala.concurrent.Promise
 import scala.scalajs.js
 import scala.scalajs.js.JSConverters.*
 import scala.scalajs.js.timers.setTimeout
-import scala.util.{Failure, Success}
 
 import typings.node.{nodeColonfsMod, osMod, pathMod}
 import typings.vscode.mod as vscode
@@ -69,51 +68,6 @@ class PioTaskProgressTest extends FunSuite {
       }
   }
 
-  test("terminates the previous monitor before starting a replacement".ignore) {
-    val tempDirectory =
-      nodeColonfsMod
-        .mkdtempSync(pathMod.join(osMod.tmpdir(), "pio-scala-monitor-restart-"))
-        .toString
-    val controller = new PioMonitorTaskController()
-
-    def monitorTask(name: String): vscode.Task =
-      new vscode.Task(
-        taskDefinition = vscode.TaskDefinition("pio-scala-upload-monitor"),
-        scope = vscode.TaskScope.Workspace,
-        name = name,
-        source = "pio-scala-test",
-        execution = new vscode.ProcessExecution(
-          "node",
-          js.Array("-e", "setInterval(() => {}, 1000)"),
-          vscode.ProcessExecutionOptions().setCwd(tempDirectory)
-        )
-      )
-
-    val first = monitorTask("pio-scala first monitor test")
-    val replacement = monitorTask("pio-scala replacement monitor test")
-    val testResult =
-      controller
-        .startTask(first, None)
-        .flatMap { _ =>
-          assert(vscode.tasks.taskExecutions.iterator.exists(_.task.name == first.name))
-          controller.startTask(replacement, None)
-        }
-        .map { _ =>
-          val runningNames = vscode.tasks.taskExecutions.iterator.map(_.task.name).toSeq
-          assert(!runningNames.contains(first.name), "expected the prior monitor to stop")
-          assert(runningNames.contains(replacement.name), "expected the replacement monitor to run")
-        }
-
-    testResult
-      .transformWith {
-        case Success(_)     => controller.stopPrevIfRunning()
-        case Failure(error) =>
-          controller.stopPrevIfRunning().flatMap(_ => Future.failed(error))
-      }
-      .andThen { case _ =>
-        nodeColonfsMod.rmdirSync(tempDirectory)
-      }
-  }
 }
 
 object PioDiagnosticsTest {
@@ -146,15 +100,16 @@ object PioDiagnosticsTest {
       test("focuses upload errors at the reported source location") { () =>
         val projectDir = IntegrationTestResources.project("32f401-err")
         val sourcePath = pathMod.join(projectDir, "src", "main.cpp")
+        val workspaceRoot = vscode.workspace.rootPath.get
+        val matcherSourcePath = pathMod.relative(workspaceRoot, sourcePath)
         val task = pio.pioUploadAndMonitorTask(projectDir, "test")
-        task.execution = pioTaskExecution.create(
+        task.execution = new vscode.ProcessExecution(
           "node",
-          Seq(
+          js.Array(
             "-e",
-            "console.log('src/main.cpp:2:3: error: synthetic upload failure'); process.exitCode = 1"
+            s"console.log('$matcherSourcePath:2:3: error: synthetic upload failure'); process.exitCode = 1"
           ),
-          projectDir,
-          projectDir
+          vscode.ProcessExecutionOptions().setCwd(projectDir)
         )
 
         pioTasks
@@ -198,8 +153,6 @@ object PioDiagnosticsTest {
         )
         val errorFocuser = new PioTaskErrorFocuser(projectDir)
 
-        val controller = new PioMonitorTaskController()
-
         val taskEnded = Promise[Unit]()
         val taskEndSubscription = vscode.tasks.onDidEndTaskProcess(
           event =>
@@ -209,11 +162,10 @@ object PioDiagnosticsTest {
           js.undefined
         )
 
-        controller
-          .startTask(task, Some(errorFocuser))
-          .flatMap { _ =>
-            waitForFocus(errorFocuser, timeoutMillis = 2500)
-          }
+        errorFocuser.startListenErr()
+        vscUtils.startTask(task, () => ())
+
+        waitForFocus(errorFocuser, timeoutMillis = 2500)
           .map { _ =>
             val editor = vscode.window.activeTextEditor.toOption
             assert(editor.isDefined, "expected the task matcher error file to open")
