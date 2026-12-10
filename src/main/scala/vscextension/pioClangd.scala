@@ -13,10 +13,13 @@ import typings.vscode.mod as vscode
 import vscextension.io.fileIO
 import vscextension.io.process as nodeProcess
 
+/** Provides functionality to import and prepare a PlatformIO compilation database for clangd.
+  */
 object pioClangd {
   private val clangdExtensionId = "llvm-vs-code-extensions.vscode-clangd"
   private val sourceExtensions =
     Set(".h", ".hpp", ".c", ".cpp", ".cc", ".cxx", ".ino")
+  val clangInfoFile = "compile_commands.json"
   private val ignoredDirectories =
     Set(".git", ".pio", "node_modules", "build", "__pycache__")
 
@@ -65,7 +68,7 @@ object pioClangd {
   def prepareDatabase(projectDir: String, environment: String): Future[ImportReport] =
     runCompiledbWithProgress(projectDir, environment).flatMap { cliOutput =>
       Future {
-        val sourcePath = pathMod.join(projectDir, "compile_commands.json")
+        val sourcePath = pathMod.join(projectDir, clangInfoFile)
         if (!nodeColonfsMod.existsSync(sourcePath))
           throw new IllegalStateException(
             s"PlatformIO did not create $sourcePath"
@@ -76,7 +79,7 @@ object pioClangd {
           js.JSON.parse(raw).asInstanceOf[js.Array[js.Dynamic]]
         val corePackagesDir = platformIoPackagesDir
         val resolveCache = mutable.Map.empty[String, Option[String]]
-        val result = CompilationDatabaseProcessor.process(
+        val result = clangCompilationDB.process(
           raw,
           projectDir,
           projectSourceFiles(projectDir),
@@ -93,7 +96,7 @@ object pioClangd {
           processedDir,
           MakeDirectoryOptionsrecur().setRecursive(true)
         )
-        val processedPath = pathMod.join(processedDir, "compile_commands.json")
+        val processedPath = pathMod.join(processedDir, clangInfoFile)
         if (
           !nodeColonfsMod.existsSync(processedPath) ||
           fileIO.readFile(processedPath) != result.json

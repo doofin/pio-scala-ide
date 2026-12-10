@@ -6,7 +6,10 @@ import scala.scalajs.js.JSConverters.*
 
 import typings.node.pathMod
 
-object CompilationDatabaseProcessor {
+/** Processes a compilation database for clang, normalizing entries and generating synthetic entries
+  * as needed.
+  */
+object clangCompilationDB {
   final case class Result(
       json: String,
       entryCount: Int,

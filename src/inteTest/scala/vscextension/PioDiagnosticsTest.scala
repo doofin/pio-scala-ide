@@ -92,18 +92,21 @@ class PioTaskProgressTest extends FunSuite {
     val first = monitorTask("pio-scala first monitor test")
     val replacement = monitorTask("pio-scala replacement monitor test")
     val testResult =
-      controller.start(first).flatMap { _ =>
-        assert(vscode.tasks.taskExecutions.iterator.exists(_.task.name == first.name))
-        controller.start(replacement)
-      }.map { _ =>
-        val runningNames = vscode.tasks.taskExecutions.iterator.map(_.task.name).toSeq
-        assert(!runningNames.contains(first.name), "expected the prior monitor to stop")
-        assert(runningNames.contains(replacement.name), "expected the replacement monitor to run")
-      }
+      controller
+        .start(first)
+        .flatMap { _ =>
+          assert(vscode.tasks.taskExecutions.iterator.exists(_.task.name == first.name))
+          controller.start(replacement)
+        }
+        .map { _ =>
+          val runningNames = vscode.tasks.taskExecutions.iterator.map(_.task.name).toSeq
+          assert(!runningNames.contains(first.name), "expected the prior monitor to stop")
+          assert(runningNames.contains(replacement.name), "expected the replacement monitor to run")
+        }
 
     testResult
       .transformWith {
-        case Success(_) => controller.terminateRunning()
+        case Success(_)     => controller.terminateRunning()
         case Failure(error) =>
           controller.terminateRunning().flatMap(_ => Future.failed(error))
       }
@@ -120,9 +123,7 @@ object PioDiagnosticsTest {
     val diagnosticPublished = vscode.languages
       .getDiagnostics()
       .iterator
-      .exists(entry =>
-        entry._2.iterator.exists(_.message.contains("was not declared"))
-      )
+      .exists(entry => entry._2.iterator.exists(_.message.contains("was not declared")))
 
     if (diagnosticPublished || attemptsRemaining == 0)
       Future.successful(())

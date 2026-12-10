@@ -24,7 +24,7 @@ class ClangdImportTest extends FunSuite {
     val raw =
       """[{"directory":"/tmp/pio-clangd-fixture","file":"src/main.cpp","command":"arm-none-eabi-g++ -I\"include files\" -isystem sys -c src/main.cpp -o build/main.o"}]"""
 
-    val processed = CompilationDatabaseProcessor.process(
+    val processed = clangCompilationDB.process(
       raw,
       projectDir,
       Seq(headerFile),
@@ -59,7 +59,7 @@ class ClangdImportTest extends FunSuite {
   test("runs PlatformIO compiledb and writes clangd-ready output") {
     val projectDir =
       pathMod.join(vscode.workspace.rootPath.get, "src-ref", "32f401")
-    val sourcePath = pathMod.join(projectDir, "compile_commands.json")
+    val sourcePath = pathMod.join(projectDir, pioClangd.clangInfoFile)
 
     pioClangd.prepareDatabase(projectDir, "blackpill_f401ce").map { report =>
       assert(report.cliOutput.contains("SUCCESS"), "expected successful PlatformIO output")
