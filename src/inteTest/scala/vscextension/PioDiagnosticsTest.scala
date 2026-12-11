@@ -10,7 +10,9 @@ import scala.scalajs.js.timers.setTimeout
 import typings.node.{nodeColonfsMod, osMod, pathMod}
 import typings.vscode.mod as vscode
 import munit.FunSuite
-import vscextension.io.fileIO
+
+import com.ecofunctor.vsc.io.{process => nodeProcess, *}
+import com.ecofunctor.vsc.facade.vscodeUtils.*
 
 private[vscextension] object IntegrationTestResources {
   def project(name: String): String =

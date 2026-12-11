@@ -10,9 +10,9 @@ import scala.scalajs.js.timers.setTimeout
 
 import typings.node.{nodeColonfsMod, osMod, pathMod}
 import typings.vscode.mod as vscode
-import vscextension.io.fileIO
-import vscextension.io.process as nodeProcess
-import vscextension.facade.vscodeUtils.consoleLog
+import com.ecofunctor.vsc.io.{process => nodeProcess, *}
+import com.ecofunctor.vsc.facade.vscodeUtils.*
+import typings.node.bufferMod.global.BufferEncoding
 
 class clangTest extends FunSuite {
   private val clangdExtensionId = "llvm-vs-code-extensions.vscode-clangd"
@@ -261,15 +261,19 @@ int pioScalaClangdUse() { return pioScalaClangdTarget(); }
       "--log=verbose"
     )
     val child = nodeProcess.spawn("clangd", arguments.toJSArray, projectDir)
-    child.stdout.setEncoding("utf8").on("data", chunk => output.append(chunk.asInstanceOf[String]))
-    child.stderr.setEncoding("utf8").on("data", chunk => output.append(chunk.asInstanceOf[String]))
+    child.stdout
+      .setEncoding(BufferEncoding.utf8)
+      .on("data", chunk => output.append(chunk.asInstanceOf[String]))
+    child.stderr
+      .setEncoding(BufferEncoding.utf8)
+      .on("data", chunk => output.append(chunk.asInstanceOf[String]))
     child.on(
       "error",
       error => completed.tryFailure(new IllegalStateException(s"Could not start clangd: $error"))
     )
     child.on(
       "close",
-      (code, _) => {
+      { code =>
         val exitCode =
           if (js.typeOf(code) == "number") code.asInstanceOf[Double].toInt
           else 1
