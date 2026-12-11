@@ -21,11 +21,11 @@ object pioCodeLenses {
         .setScheme("file")
 
     val provider = vscode.CodeLensProvider({ (document, _) =>
-      val ifNotPlatformioIni =
+      val notIni =
         !pathMod.basename(document.uri.fsPath).equalsIgnoreCase("platformio.ini")
 
-      if (ifNotPlatformioIni) {
-        js.Array[vscode.CodeLens]()
+      if (notIni) {
+        js.Array()
       } else {
         val projectDir = pathMod.dirname(document.uri.fsPath)
 

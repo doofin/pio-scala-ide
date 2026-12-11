@@ -11,35 +11,66 @@ import scala.concurrent.Future
 import scala.concurrent.Promise
 import scala.scalajs.js
 import scala.scalajs.js.JSConverters.*
+import pio.*
 
 object pioTasks {
-  private val taskType = "pio-scala-build"
 
-  /** creates a pio run task for the specified project directory
+  /** A VS Code task for building or writing the filesystem image
+    *
+    * @param isBuildOrWrite
+    *   true if the task is for building the filesystem image, false if for writing it
+    * @return
+    */
+  def taskFilesystem(
+      projectDir: String,
+      environment: String,
+      isBuildOrWrite: Boolean
+  ): vscode.Task = {
+    new vscode.Task(
+      taskDefinition = vscode.TaskDefinition("pio-scala-upload-filesystem"),
+      scope = vscode.TaskScope.Workspace,
+      name = s"buildOrWrite: $isBuildOrWrite",
+      source = mName,
+      execution = runFilesystem(environment, projectDir, isBuildOrWrite),
+      problemMatchers = mProblemMatchers
+    )
+  }
+
+  /** Creates a VS Code task for uploading the firmware.
     *
     * @param projectDir
-    *   The root directory of the PlatformIO project.
+    * @param environment
     * @return
-    *   A VS Code task
     */
-  def taskPioRun(projectDir: String): vscode.Task =
+  def taskUploadAndMonitor(
+      projectDir: String,
+      environment: String
+  ): vscode.Task =
     new vscode.Task(
-      taskDefinition = vscode.TaskDefinition(taskType),
+      taskDefinition = vscode.TaskDefinition("pio-scala-upload-monitor"),
+      scope = vscode.TaskScope.Workspace,
+      name = s"Upload & Monitor: $environment",
+      source = mName,
+      execution = runUploadAndMonitor(environment, projectDir),
+      problemMatchers = mProblemMatchers
+    )
+
+  /** creates a pio run task for the specified project directory
+    */
+  def taskPioBuild(projectDir: String): vscode.Task =
+    new vscode.Task(
+      taskDefinition = vscode.TaskDefinition("pio-scala-build"),
       scope = vscode.TaskScope.Workspace,
       name = s"Build PlatformIO Project: ${pathMod.basename(projectDir)}",
-      source = "pio-scala",
-      execution = pio.runPio(Seq("run"), projectDir),
-      problemMatchers = js.Array("$pio-scala-gcc")
+      source = pio.mName,
+      execution = pio.runBuild(projectDir),
+      problemMatchers = pio.mProblemMatchers
     )
 
   /** run a PlatformIO task and focus the first error if it occurs
     *
-    * @param task
-    *   The PlatformIO task to run, likely created with `taskPioRun`.
-    * @param projectDir
     * @return
-    *   A future that completes with the task process end event once the task finishes and the first
-    *   error is focused.
+    *   A future that completes with the task process
     */
   def runAndFocusError(
       task: vscode.Task,
@@ -80,7 +111,7 @@ object PioTaskDiagnostics {
 
   private def isPioError(diagnostic: vscode.Diagnostic): Boolean =
     diagnostic.severity == vscode.DiagnosticSeverity.Error &&
-      diagnostic.source.toOption.contains("pio-scala")
+      diagnostic.source.toOption.contains(pio.mName)
 
   private def isInProject(projectDir: String, path: String): Boolean = {
     val relativePath = pathMod.relative(projectDir, path)

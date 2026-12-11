@@ -20,7 +20,7 @@ private[vscextension] object IntegrationTestResources {
 class PioTaskProgressTest extends FunSuite {
   test("keeps progress active until the task process exits") {
     val projectDir = IntegrationTestResources.project("32f401-err")
-    val task = pioTasks.taskPioRun(projectDir)
+    val task = pioTasks.taskPioBuild(projectDir)
     task.name = "pio-scala progress integration test"
     task.execution = new vscode.ProcessExecution(
       "node",
@@ -102,7 +102,7 @@ object PioDiagnosticsTest {
         val sourcePath = pathMod.join(projectDir, "src", "main.cpp")
         val workspaceRoot = vscode.workspace.rootPath.get
         val matcherSourcePath = pathMod.relative(workspaceRoot, sourcePath)
-        val task = pio.pioUploadAndMonitorTask(projectDir, "test")
+        val task = pio.taskUploadAndMonitor(projectDir, "test")
         task.execution = new vscode.ProcessExecution(
           "node",
           js.Array(
@@ -194,7 +194,7 @@ object PioDiagnosticsTest {
         val projectDir = IntegrationTestResources.project("32f401-err")
         val sourceUri =
           vscode.Uri.file(pathMod.join(projectDir, "src", "main.cpp"))
-        val task = pioTasks.taskPioRun(projectDir)
+        val task = pioTasks.taskPioBuild(projectDir)
 
         pioTasks
           .runAndFocusError(task, projectDir)

@@ -54,7 +54,7 @@ final class PioDiagnosticParser(
           matched.group(5),
           severity
         )
-        diagnostic.source = "pio-scala"
+        diagnostic.source = pio.mName
         publish(vscode.Uri.file(sourcePath), diagnostic)
       }
     }
