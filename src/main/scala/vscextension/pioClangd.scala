@@ -10,8 +10,10 @@ import scala.scalajs.js.JSConverters.*
 import typings.node.anon.MakeDirectoryOptionsrecur
 import typings.node.{nodeColonfsMod, osMod, pathMod}
 import typings.vscode.mod as vscode
-import vscextension.io.fileIO
-import vscextension.io.process as nodeProcess
+
+import com.ecofunctor.vsc.facade.vscodeUtils.*
+import com.ecofunctor.vsc.io.{process => nodeProcess, *}
+import typings.node.bufferMod.global.BufferEncoding
 
 /** Provides functionality to import and prepare a PlatformIO compilation database for clangd.
   */
@@ -147,13 +149,13 @@ object pioClangd {
       token.onCancellationRequested(_ => child.kill())
 
     child.stdout
-      .setEncoding("utf8")
+      .setEncoding(BufferEncoding.utf8)
       .on(
         "data",
         chunk => output.append(chunk.asInstanceOf[String])
       )
     child.stderr
-      .setEncoding("utf8")
+      .setEncoding(BufferEncoding.utf8)
       .on(
         "data",
         chunk => output.append(chunk.asInstanceOf[String])
@@ -167,7 +169,7 @@ object pioClangd {
     )
     child.on(
       "close",
-      (code, _) => {
+      { code =>
         val exitCode =
           if (js.typeOf(code) == "number") code.asInstanceOf[Double].toInt
           else 1

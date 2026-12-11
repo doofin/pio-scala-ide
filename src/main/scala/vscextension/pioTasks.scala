@@ -4,7 +4,7 @@ import typings.node.pathMod
 import typings.vscode.mod as vscode
 
 import vscextension.PioTaskDiagnostics.getErrorsInProject
-import vscextension.facade.vscodeUtils.consoleLog
+import com.ecofunctor.vsc.facade.vscodeUtils.consoleLog
 
 import scala.concurrent.ExecutionContext.Implicits.global
 import scala.concurrent.Future
@@ -135,7 +135,7 @@ final class PioTaskErrorFocuser(projectDir: String) {
     consoleLog(s"Starting to listen for errors in project $projectDir")
     subscription = Some(
       vscode.languages.onDidChangeDiagnostics(
-        { event =>
+        { _ =>
           getErrorsInProject(projectDir).headOption.foreach { case (uri, diagnostic) =>
             focusToDiag(uri, diagnostic)
           }

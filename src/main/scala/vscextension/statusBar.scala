@@ -7,7 +7,7 @@ import scala.scalajs.js
 
 import typings.node.pathMod
 import typings.vscode.mod as vscode
-import vscextension.facade.vscodeUtils.*
+import com.ecofunctor.vsc.facade.vscodeUtils.*
 
 import pioEnvironment.*
 

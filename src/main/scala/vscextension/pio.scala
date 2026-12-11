@@ -31,6 +31,15 @@ object pio {
     )
   }
 
+  /** runs the monitor and resets the DTR and RTS for muc
+    *
+    * pio device monitor --dtr 1 --rts 0
+    */
+  def runMonitor(environment: String, projectDir: String) = runPio(
+    Seq("run", "-e", environment, "-t", "monitor"),
+    projectDir
+  )
+
   def runUploadAndMonitor(environment: String, projectDir: String) = runPio(
     Seq("run", "-e", environment, "-t", "upload", "-t", "monitor"),
     projectDir

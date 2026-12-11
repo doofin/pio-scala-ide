@@ -1,17 +1,14 @@
 package vscextension
 
-import scala.concurrent.{ExecutionContext, Future}
-import scala.scalajs.js
-import scala.scalajs.js.Thenable.Implicits._
-import scala.scalajs.js.JSConverters.*
-
+import com.ecofunctor.vsc.facade.vscodeUtils
 import typings.vscode.mod as vscode
 
+import scala.concurrent.ExecutionContext
 import scala.concurrent.ExecutionContext.Implicits.global
 import scala.concurrent.Future
 import scala.concurrent.Promise
 import scala.scalajs.js
-import com.ecofunctor.vsc.facade.vscodeUtils
+import scala.scalajs.js.JSConverters.*
 
 object vscUtils {
 
@@ -28,6 +25,7 @@ object vscUtils {
 
     Future.sequence(terminations).map(_ => ())
   }
+
   def runTasksWithProgress(
       tasks: Seq[vscode.Task],
       title: String

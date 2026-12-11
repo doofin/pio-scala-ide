@@ -5,7 +5,8 @@ import scala.scalajs.js.annotation.JSExportTopLevel
 
 import typings.vscode.mod as vscode
 
-import facade.vscodeUtils.*
+import com.ecofunctor.vsc.facade.vscodeUtils.*
+import com.ecofunctor.vsc.io
 
 object extensionMain {
 
@@ -30,7 +31,7 @@ object extensionMain {
     // quickPick.showQuickPick()
 
     // code actions like quick fixes
-    CodeActions.registerCodeActions(context)
+    // CodeActions.registerCodeActions(context)
 
     // semantic syntax highlighting for TODO markers in Scala files
     // SyntaxHighlighting.register(context)

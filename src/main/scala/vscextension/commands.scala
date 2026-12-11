@@ -5,7 +5,7 @@ import typings.vscode.mod as vscode
 import scala.collection.immutable
 import scala.scalajs.js
 
-import facade.vscodeUtils.*
+import com.ecofunctor.vsc.facade.vscodeUtils.*
 
 /** Commands are actions that a user can invoke in the vscode extension with command palette
   * (ctrl+shift+p).

@@ -2,7 +2,7 @@ package vscextension
 import typings.vscode.mod as vscode
 import scala.scalajs.js
 
-import facade.vscodeUtils.*
+import com.ecofunctor.vsc.facade.vscodeUtils.*
 
 /** Code actions are commands provided at the cursor in the editor, so users can
   *

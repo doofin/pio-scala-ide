@@ -7,9 +7,10 @@ import scala.scalajs.js
 
 import typings.node.pathMod
 import typings.vscode.mod as vscode
-import vscextension.facade.vscodeUtils.*
+import com.ecofunctor.vsc.facade.vscodeUtils.*
 
 object pioEnvironment {
+  val statusPrefix = "pio env:"
   val commandId = pioCommands.selectDefaultEnvironment
   val projectConfigGlob = "**/platformio.ini"
   val ignoredPathsGlob = "**/{.git,node_modules,.pio}/**"
@@ -29,35 +30,6 @@ object pioEnvironment {
       case _                => None
     }
 
-  def createStatusBarItem(context: vscode.ExtensionContext): Unit = {
-    val item = vscode.window.createStatusBarItem(
-      vscode.StatusBarAlignment.Right,
-      100
-    )
-    item.name = "pioScala default environment"
-    item.text = "pioScala: Loading..."
-    item.tooltip = "change the pio default environment"
-    item.command = commandId
-    item.show()
-    currMainStatusItem = Some(item)
-
-    context.pushDisposable(item.asInstanceOf[vscode.Disposable])
-    context.pushDisposable(
-      vscode.commands.registerCommand(commandId, (_: Any) => chooseDefaultEnvironment())
-    )
-    context.pushDisposable(
-      vscode.workspace.onDidSaveTextDocument(
-        document => {
-          if (pathMod.basename(document.uri.fsPath).equalsIgnoreCase("platformio.ini"))
-            refreshStatus()
-        },
-        js.undefined,
-        js.undefined
-      )
-    )
-    refreshStatus()
-  }
-
   def refreshStatus(): Unit =
     findProjectDirs()
       .map { projectDirs =>
@@ -71,15 +43,16 @@ object pioEnvironment {
           case Some(projectDir) =>
             readConfig(projectDir)
               .map { document =>
-                val defaults =
-                  PioIniParser.defaultEnvironments(document.getText())
+                val defenv =
+                  PioIniParser.defaultEnvironments(document.getText()).headOption
+
                 currMainStatusItem.foreach { item =>
-                  val shown = if (defaults.isEmpty) "(not set)" else defaults.mkString(", ")
-                  item.text = s"pioScala: $shown"
+                  val envStr = defenv.getOrElse("(not set)")
+                  item.text = s"$statusPrefix $envStr"
                   item.tooltip =
                     s"Default environment for ${pathMod.basename(projectDir)}. Click to change."
                 }
-                updateUploadMonitorStatus(projectDir, defaults)
+                updateUploadMonitorStatus(projectDir, defenv)
               }
               .failed
               .foreach { error =>
@@ -91,8 +64,8 @@ object pioEnvironment {
           case None =>
             currMainStatusItem.foreach { item =>
               item.text =
-                if (projectDirs.isEmpty) "pioScala: No project"
-                else "pioScala: Select project"
+                if (projectDirs.isEmpty) "pio: No project"
+                else "pio: Select project"
             }
             currUploadMStatusItem.foreach(_.hide())
         }
@@ -208,11 +181,11 @@ object pioEnvironment {
 
     vscode.workspace.applyEdit(edit).toFuture.flatMap { applied =>
       if (!applied)
-        Future.failed(new IllegalStateException("VS Code rejected the platformio.ini edit"))
+        Future.failed(new Exception("VS Code rejected the platformio.ini edit"))
       else {
         document.save().toFuture.flatMap { saved =>
           if (!saved)
-            Future.failed(new IllegalStateException("Could not save platformio.ini"))
+            Future.failed(new Exception("Could not save platformio.ini"))
           else {
             selectedProject = Some(projectDir)
             currMainStatusItem.foreach { item =>
@@ -220,7 +193,7 @@ object pioEnvironment {
               item.tooltip =
                 s"Default environment for ${pathMod.basename(projectDir)}. Click to change."
             }
-            updateUploadMonitorStatus(projectDir, Seq(environment))
+            updateUploadMonitorStatus(projectDir, Some(environment))
             Future.successful(())
           }
         }
@@ -237,10 +210,10 @@ object pioEnvironment {
     */
   private def updateUploadMonitorStatus(
       projectDir: String,
-      defaultEnvs: Seq[String]
+      defaultEnvs: Option[String]
   ): Unit =
     currUploadMStatusItem.foreach { item =>
-      defaultEnvs.headOption match {
+      defaultEnvs match {
         case Some(environment) =>
           item.text = "$(arrow-down)"
           item.tooltip = s"Upload & monitor <$environment>"
