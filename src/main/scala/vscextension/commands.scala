@@ -17,12 +17,11 @@ object commands {
   def registerAllCommands(context: vscode.ExtensionContext) = {
     val cmds =
       Seq(
-        (pioCommands.buildProject, (_: Any) => pioBuild.buildProject()),
+        (pioCommands.buildProject, (_: Any) => pio.buildProject()),
         (
           pioCommands.importClangdCompilationDatabase,
           (_: Any) => pioClangd.clangImport()
-        ),
-        ("extension.helloWorld", (arg: Any) => showHello(arg))
+        )
       )
 
     // register the commands
@@ -33,14 +32,4 @@ object commands {
     }
   }
 
-  /** Example command. VSCode commands can take an argument of any type, hence the `Any` here.
-    *
-    * @param arg
-    *   the argument (we don't use, but could be useful for other commands)
-    */
-  def showHello(arg: Any): Unit = {
-    // show a message box when the command is executed in command palette
-    // by typing hello
-    vscode.window.showInformationMessage(s"Hello World! How are you ?")
-  }
 }

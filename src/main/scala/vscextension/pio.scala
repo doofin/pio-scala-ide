@@ -1,10 +1,14 @@
 package vscextension
 
 import typings.vscode.mod as vscode
+import vscextension.pioTasks.runAndFocusError
+import vscextension.pioTasks.taskPioRun
 
 import scala.concurrent.ExecutionContext.Implicits.global
 import scala.scalajs.js
 import scala.scalajs.js.JSConverters.*
+import scala.util.Failure
+import scala.util.Success
 
 /** the wrapper for pio commands
   */
@@ -123,7 +127,7 @@ object pio {
       pioFilesystemTask(request.projectDir, request.environment, isBuildOrWrite = false)
     )
 
-    pioTasks
+    vscUtils
       .runTasksWithProgress(tasks, s"Build & Write FS: ${request.environment}")
       .map { results =>
         results.lastOption.flatMap(_.exitCode.toOption).filter(_ != 0).foreach { exitCode =>
@@ -158,6 +162,37 @@ object pio {
       }
     )
 
+  }
+
+  def buildProject(): Unit = {
+    val projDir =
+      pioProject
+        .getProjectDir()
+
+    projDir
+      .onComplete {
+        case Success(projectDirs) =>
+          projectDirs match {
+            case Some(projectDir) =>
+              val task = taskPioRun(projectDir)
+
+              runAndFocusError(task, projectDir).onComplete {
+                case Failure(error) =>
+                  vscode.window.showErrorMessage(s"${task.name}: $error")
+                case _ =>
+                  vscode.window.showInformationMessage(s"${task.name} completed.")
+              }
+
+            case None =>
+              vscode.window.showErrorMessage(
+                "pio-scala: No pio project found with platformio.ini."
+              )
+          }
+        case Failure(error) =>
+          vscode.window.showErrorMessage(
+            s"pio-scala: Could not search for PlatformIO projects: $error"
+          )
+      }
   }
 
 }

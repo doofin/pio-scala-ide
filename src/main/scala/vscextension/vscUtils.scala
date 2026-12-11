@@ -3,6 +3,7 @@ package vscextension
 import scala.concurrent.{ExecutionContext, Future}
 import scala.scalajs.js
 import scala.scalajs.js.Thenable.Implicits._
+import scala.scalajs.js.JSConverters.*
 
 import typings.vscode.mod as vscode
 
@@ -26,6 +27,83 @@ object vscUtils {
         .map(x => Future(x.terminate()))
 
     Future.sequence(terminations).map(_ => ())
+  }
+  def runTasksWithProgress(
+      tasks: Seq[vscode.Task],
+      title: String
+  ): Future[Seq[vscode.TaskProcessEndEvent]] = {
+    val options = vscode
+      .ProgressOptions(vscode.ProgressLocation.Notification)
+      .setLocation(vscode.ProgressLocation.Notification)
+      .setTitle(title)
+      .setCancellable(true)
+
+    vscode.window
+      .withProgress[Seq[vscode.TaskProcessEndEvent]](
+        options,
+        (_, token) =>
+          executeTasks(tasks, token).toJSPromise
+            .asInstanceOf[typings.std.PromiseLike[Seq[vscode.TaskProcessEndEvent]]]
+      )
+      .toFuture
+  }
+
+  def executeTasks(
+      remaining: Seq[vscode.Task],
+      token: vscode.CancellationToken,
+      completed: Seq[vscode.TaskProcessEndEvent] = Seq.empty
+  ): Future[Seq[vscode.TaskProcessEndEvent]] =
+    remaining match {
+      case Seq()        => Future.successful(completed)
+      case task +: next =>
+        executeTaskAndWait(task, token).flatMap { result =>
+          val allCompleted = completed :+ result
+          if (result.exitCode.toOption.contains(0))
+            executeTasks(next, token, allCompleted)
+          else Future.successful(allCompleted)
+        }
+    }
+
+  def executeTaskAndWait(
+      task: vscode.Task,
+      token: vscode.CancellationToken
+  ): Future[vscode.TaskProcessEndEvent] = {
+    val processEnded = Promise[vscode.TaskProcessEndEvent]()
+    var execution: Option[vscode.TaskExecution] = None
+    var pendingEnd: Option[vscode.TaskProcessEndEvent] = None
+    var cancellationRequested = false
+
+    val processSubscription = vscode.tasks.onDidEndTaskProcess(
+      event => {
+        execution match {
+          case Some(active) if event.execution == active =>
+            processEnded.trySuccess(event)
+          case None if event.execution.task.name == task.name =>
+            pendingEnd = Some(event)
+          case _ => ()
+        }
+      },
+      js.undefined,
+      js.undefined
+    )
+    val cancellationSubscription = token.onCancellationRequested({ _ =>
+      cancellationRequested = true
+      execution.foreach(_.terminate())
+    })
+
+    vscode.tasks
+      .executeTask(task)
+      .toFuture
+      .flatMap { active =>
+        execution = Some(active)
+        if (cancellationRequested) active.terminate()
+        pendingEnd.filter(_.execution == active).foreach(processEnded.trySuccess)
+        processEnded.future
+      }
+      .andThen { case _ =>
+        processSubscription.dispose()
+        cancellationSubscription.dispose()
+      }
   }
 
   /** Starts the specified task after terminating any matching running tasks.

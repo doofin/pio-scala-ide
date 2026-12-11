@@ -1,17 +1,16 @@
 package vscextension
 
-import scala.concurrent.Future
-import scala.concurrent.Promise
-import scala.concurrent.ExecutionContext.Implicits.global
-import scala.scalajs.js
-import scala.scalajs.js.JSConverters.*
-
 import typings.node.pathMod
 import typings.vscode.mod as vscode
-import vscextension.facade.vscodeUtils
-import typings.node.global.console
-import vscextension.facade.vscodeUtils.consoleLog
+
 import vscextension.PioTaskDiagnostics.getErrorsInProject
+import vscextension.facade.vscodeUtils.consoleLog
+
+import scala.concurrent.ExecutionContext.Implicits.global
+import scala.concurrent.Future
+import scala.concurrent.Promise
+import scala.scalajs.js
+import scala.scalajs.js.JSConverters.*
 
 object pioTasks {
   private val taskType = "pio-scala-build"
@@ -49,7 +48,7 @@ object pioTasks {
     val focuser = new PioTaskErrorFocuser(projectDir)
     focuser.startListenErr()
 
-    runTasksWithProgress(Seq(task), task.name).flatMap { resultSeq =>
+    vscUtils.runTasksWithProgress(Seq(task), task.name).flatMap { resultSeq =>
       val result = resultSeq.head
       if (result.exitCode.toOption.contains(0)) {
         focuser.dispose()
@@ -63,98 +62,6 @@ object pioTasks {
     }
   }
 
-  def runTasksWithProgress(
-      tasks: Seq[vscode.Task],
-      title: String
-  ): Future[Seq[vscode.TaskProcessEndEvent]] = {
-    val options = vscode
-      .ProgressOptions(vscode.ProgressLocation.Notification)
-      .setLocation(vscode.ProgressLocation.Notification)
-      .setTitle(title)
-      .setCancellable(true)
-
-    vscode.window
-      .withProgress[Seq[vscode.TaskProcessEndEvent]](
-        options,
-        (_, token) =>
-          executeTasks(tasks, token).toJSPromise
-            .asInstanceOf[typings.std.PromiseLike[Seq[vscode.TaskProcessEndEvent]]]
-      )
-      .toFuture
-  }
-
-  private def executeTasks(
-      remaining: Seq[vscode.Task],
-      token: vscode.CancellationToken,
-      completed: Seq[vscode.TaskProcessEndEvent] = Seq.empty
-  ): Future[Seq[vscode.TaskProcessEndEvent]] =
-    remaining match {
-      case Seq()        => Future.successful(completed)
-      case task +: next =>
-        executeTaskAndWait(task, token).flatMap { result =>
-          val allCompleted = completed :+ result
-          if (result.exitCode.toOption.contains(0))
-            executeTasks(next, token, allCompleted)
-          else Future.successful(allCompleted)
-        }
-    }
-
-  private def executeTaskAndWait(
-      task: vscode.Task,
-      token: vscode.CancellationToken
-  ): Future[vscode.TaskProcessEndEvent] = {
-    val processEnded = Promise[vscode.TaskProcessEndEvent]()
-    var execution: Option[vscode.TaskExecution] = None
-    var pendingEnd: Option[vscode.TaskProcessEndEvent] = None
-    var cancellationRequested = false
-
-    val processSubscription = vscode.tasks.onDidEndTaskProcess(
-      event => {
-        execution match {
-          case Some(active) if event.execution == active =>
-            processEnded.trySuccess(event)
-          case None if event.execution.task.name == task.name =>
-            pendingEnd = Some(event)
-          case _ => ()
-        }
-      },
-      js.undefined,
-      js.undefined
-    )
-    val cancellationSubscription = token.onCancellationRequested(_ => {
-      cancellationRequested = true
-      execution.foreach(_.terminate())
-    })
-
-    vscode.tasks
-      .executeTask(task)
-      .toFuture
-      .flatMap { active =>
-        execution = Some(active)
-        if (cancellationRequested) active.terminate()
-        pendingEnd.filter(_.execution == active).foreach(processEnded.trySuccess)
-        processEnded.future
-      }
-      .andThen { case _ =>
-        processSubscription.dispose()
-        cancellationSubscription.dispose()
-      }
-  }
-
-  /** Focuses the first compiler error in the given PlatformIO project.
-    *
-    * @param projectDir
-    *   The root directory of the PlatformIO project.
-    * @return
-    *   A Future that completes when the first error has been focused, or immediately if no errors
-    *   are found.
-    */
-  def focusFirstError(projectDir: String): Future[Unit] =
-    PioTaskDiagnostics.getErrorsInProject(projectDir).headOption match {
-      case Some((uri, diagnostic)) =>
-        vscUtils.openAndfocusDoc(uri, diagnostic.range)
-      case None => Future.successful(())
-    }
 }
 
 object PioTaskDiagnostics {
