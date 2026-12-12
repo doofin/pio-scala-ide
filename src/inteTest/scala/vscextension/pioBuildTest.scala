@@ -29,6 +29,10 @@ object pioBuildTest {
                   "pio-scala.selectDefaultEnvironment is not registered"
                 )
                 Mocha.assert(
+                  commands.contains(pioCommands.uploadAndMonitorDefault),
+                  s"${pioCommands.uploadAndMonitorDefault} is not registered"
+                )
+                Mocha.assert(
                   commands.contains(pioCommands.importClangdCompilationDatabase),
                   s"${pioCommands.importClangdCompilationDatabase} is not registered"
                 )

@@ -5,6 +5,7 @@ import vscextension.pioTasks.runAndFocusError
 import vscextension.pioTasks.taskPioBuild
 
 import scala.concurrent.ExecutionContext.Implicits.global
+import scala.concurrent.Future
 import scala.scalajs.js
 import scala.scalajs.js.JSConverters.*
 import scala.util.Failure
@@ -152,6 +153,33 @@ object pio {
     )
 
   }
+
+  def uploadAndMonitorDefault(): Unit =
+    pioEnv
+      .findProjectDirs()
+      .flatMap { projectDirs =>
+        pioEnv.selectProject(projectDirs).flatMap {
+          case Some(projectDir) =>
+            pioEnv.readConfig(projectDir).map { document =>
+              pioEnv.getDefaultEnvironment(
+                PioIniParser.defaultEnvironments(document.getText())
+              ) match {
+                case Some(environment) =>
+                  uploadAndMonitor(UploadAndMonitorReq(projectDir, environment))
+                case None =>
+                  vscode.window.showErrorMessage(
+                    "pioScala: Set exactly one default environment in platformio.ini before uploading."
+                  )
+                  ()
+              }
+            }
+          case None => Future.successful(())
+        }
+      }
+      .failed
+      .foreach { error =>
+        vscode.window.showErrorMessage(s"pioScala: Could not start upload & monitor: $error")
+      }
 
   def buildProject(): Unit = {
     val projDir =

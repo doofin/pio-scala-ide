@@ -53,6 +53,18 @@
                 "command": "pio-scala.selectDefaultEnvironment",
                 "title": "Select Default PlatformIO Environment",
                 "category": "pio-scala"
+            },
+            {
+                "command": "pio-scala.uploadAndMonitorDefault",
+                "title": "Upload & Monitor Default Environment",
+                "category": "pio-scala"
+            }
+        ],
+        "keybindings": [
+            {
+                "command": "pio-scala.uploadAndMonitorDefault",
+                "key": "f5",
+                "when": "editorTextFocus && resourceLangId == ini"
             }
         ],
         "taskDefinitions": [

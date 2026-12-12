@@ -8,6 +8,7 @@ object pioCommands {
   val importClangdCompilationDatabase = prefix + "importClangdCompilationDatabase"
   val uploadFilesystemImage = prefix + "uploadFilesystemImage"
   val uploadAndMonitor = prefix + "uploadAndMonitor"
+  val uploadAndMonitorDefault = prefix + "uploadAndMonitorDefault"
   val monitorComm = prefix + "monitor"
 
 }

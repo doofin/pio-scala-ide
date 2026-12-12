@@ -18,6 +18,7 @@ object commands {
     val cmds =
       Seq(
         (pioCommands.buildProject, (_: Any) => pio.buildProject()),
+        (pioCommands.uploadAndMonitorDefault, (_: Any) => pio.uploadAndMonitorDefault()),
         (
           pioCommands.importClangdCompilationDatabase,
           (_: Any) => pioClangd.clangImport()
