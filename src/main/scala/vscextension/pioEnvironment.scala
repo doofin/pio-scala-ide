@@ -11,7 +11,7 @@ import com.ecofunctor.vsc.facade.vscodeUtils.*
 
 object pioEnvironment {
   val statusPrefix = "pio env:"
-  val commandId = pioCommands.selectDefaultEnvironment
+  val selectEnvCommandId = pioCommands.selectDefaultEnvironment
   val projectConfigGlob = "**/platformio.ini"
   val ignoredPathsGlob = "**/{.git,node_modules,.pio}/**"
   val openConfigLabel = "Open platformio.ini"
@@ -67,12 +67,11 @@ object pioEnvironment {
                 if (projectDirs.isEmpty) "pio: No project"
                 else "pio: Select project"
             }
-            currUploadMStatusItem.foreach(_.hide())
+
         }
       }
       .failed
       .foreach { error =>
-        currUploadMStatusItem.foreach(_.hide())
         vscode.window.showErrorMessage(
           s"pioScala: Could not find PlatformIO projects: $error"
         )
@@ -211,23 +210,36 @@ object pioEnvironment {
   private def updateUploadMonitorStatus(
       projectDir: String,
       defaultEnvs: Option[String]
-  ): Unit =
-    currUploadMStatusItem.foreach { item =>
+  ): Unit = {
+
+    (defaultEnvs, currUploadMStatusItem) match {
+      case (Some(env), Some(uploadItem)) =>
+        val updatedItem = statusBar
+          .updUploadItem(uploadItem, projectDir, env)
+        currUploadMStatusItem = Some(updatedItem)
+        updatedItem.show()
+
+      case _ =>
+
+    }
+
+    /* currUploadMStatusItem.foreach { uploadItem =>
       defaultEnvs match {
         case Some(environment) =>
-          item.text = "$(arrow-down)"
-          item.tooltip = s"Upload & monitor <$environment>"
-          item.command = vscode
+          uploadItem.text = "$(arrow-down)"
+          uploadItem.tooltip = s"Upload & monitor <$environment>"
+          uploadItem.command = vscode
             .Command(
               title = s"Upload & Monitor ($environment)",
               command = pioCommands.uploadAndMonitor
             )
             .setArguments(js.Array(pio.UploadAndMonitorReq(projectDir, environment)))
-          item.show()
+          uploadItem.show()
         case None =>
-          item.hide()
+          uploadItem.hide()
       }
-    }
+    } */
+  }
 
   private def readConfig(projectDir: String): Future[vscode.TextDocument] =
     vscode.workspace

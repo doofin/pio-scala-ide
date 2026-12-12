@@ -12,33 +12,34 @@ import com.ecofunctor.vsc.facade.vscodeUtils.*
 import pioEnvironment.*
 
 object statusBar {
+
+  /** creates and initializes the status bar items. the items may be updated later
+    *
+    * @param context
+    */
   def createStatusBarItem(context: vscode.ExtensionContext): Unit = {
-    val item = vscode.window.createStatusBarItem(
+    val envItem = vscode.window.createStatusBarItem(
       vscode.StatusBarAlignment.Right,
       100
     )
-    item.name = "pioScala default environment"
-    item.text = "pioScala: Loading..."
-    item.tooltip = "change the pio default environment"
-    item.command = commandId
-    item.show()
-    currMainStatusItem = Some(item)
+    envItem.name = "pio default environment"
+    envItem.text = "pio: Loading..."
+    envItem.tooltip = "change pio default environment"
+    envItem.command = selectEnvCommandId
+    envItem.show()
 
-    context.pushDisposable(item.asInstanceOf[vscode.Disposable])
-
-    val uploadMonitorItem = vscode.window.createStatusBarItem(
+    val uploadItem = vscode.window.createStatusBarItem(
       vscode.StatusBarAlignment.Right,
       99
     )
-    uploadMonitorItem.name = "upload & monitor"
-    uploadMonitorItem.hide()
-    currUploadMStatusItem = Some(uploadMonitorItem)
-    context.pushDisposable(uploadMonitorItem.asInstanceOf[vscode.Disposable])
 
-    context.pushDisposable(
-      vscode.commands.registerCommand(commandId, (_: Any) => chooseDefaultEnvironment())
-    )
-    context.pushDisposable(
+    currMainStatusItem = Some(envItem)
+    currUploadMStatusItem = Some(uploadItem)
+
+    context.pushDisposables(
+      envItem.asInstanceOf[vscode.Disposable],
+      uploadItem.asInstanceOf[vscode.Disposable],
+      vscode.commands.registerCommand(selectEnvCommandId, (_: Any) => chooseDefaultEnvironment()),
       vscode.workspace.onDidSaveTextDocument(
         document => {
           if (pathMod.basename(document.uri.fsPath).equalsIgnoreCase("platformio.ini"))
@@ -48,6 +49,25 @@ object statusBar {
         js.undefined
       )
     )
+
     refreshStatus()
+  }
+
+  def updUploadItem(uploadItem: vscode.StatusBarItem, projectDir: String, environment: String) = {
+    // val uploadItem = vscode.window.createStatusBarItem(
+    //   vscode.StatusBarAlignment.Right,
+    //   99
+    // )
+    uploadItem.name = "upload & monitor"
+    uploadItem.text = "$(arrow-down)"
+    uploadItem.tooltip = s"Upload & monitor <$environment>"
+    uploadItem.command = vscode
+      .Command(
+        title = s"Upload & Monitor ($environment)",
+        command = pioCommands.uploadAndMonitor
+      )
+      .setArguments(js.Array(pio.UploadAndMonitorReq(projectDir, environment)))
+    uploadItem.show()
+    uploadItem
   }
 }

@@ -36,7 +36,7 @@ object IntegrationTestMain {
   def execMunitTests(munitSuite: Seq[FunSuite], name: String = "Munit integration test"): Unit = {
     suite(name) { () =>
       val allMunitTests =
-        munitSuite.flatMap(_.munitTests())
+        munitSuite.flatMap(_.munitTests()).filterNot(_.tags(munit.Ignore))
 
       allMunitTests.foreach { t =>
         test("munit:" + t.name) { () =>

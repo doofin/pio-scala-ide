@@ -51,6 +51,7 @@ Implemented: `sbt i` runs the packaging task, derives the VSIX filename from `pa
 - refactor the code about onDidChangeDiagnostics
 - [x] use `test-res/` fixtures for the 32F401 integration tests where available
 - DRY: code about error focusing seems to be repeated. think how to unify. remember functional programming principles.
+- manual testing is all ok. run `npm test` to fix the integration tests or simplify them
 
 ## clang/clangd related:
 - investigate how to support clang to replace cpptools.does the original pio extension support it well?

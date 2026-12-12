@@ -16,7 +16,7 @@ import com.ecofunctor.vsc.facade.vscodeUtils.*
 
 private[vscextension] object IntegrationTestResources {
   def project(name: String): String =
-    pathMod.join(vscode.workspace.rootPath.get, "test-res", name)
+    pathMod.join(vscode.workspace.rootPath.get, "..", "..", "test-res", name)
 }
 
 class PioTaskProgressTest extends FunSuite {
@@ -102,7 +102,7 @@ object PioDiagnosticsTest {
       test("focuses upload errors at the reported source location") { () =>
         val projectDir = IntegrationTestResources.project("32f401-err")
 
-        val task = pioTasks.taskUploadAndMonitor(projectDir, "test")
+        val task = pioTasks.taskUploadAndMonitor(projectDir, "blackpill_f401ce")
 
         pioTasks
           .runAndFocusError(task, projectDir)
