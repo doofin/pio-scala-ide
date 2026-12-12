@@ -118,7 +118,7 @@ final class pioEnv(
 ) {
   private var state = State(None)
 
-  def chooseDefaultEnvironment(): Unit =
+  def setDefaultEnv(): Unit =
     findProjectDirs()
       .flatMap { projectDirs =>
         selectProject(projectDirs).flatMap {

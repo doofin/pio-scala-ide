@@ -70,6 +70,11 @@
                 "type": "pio-scala-upload-monitor",
                 "required": [],
                 "properties": {}
+            },
+            {
+                "type": "pio-scala-monitor",
+                "required": [],
+                "properties": {}
             }
         ],
         "problemMatchers": [

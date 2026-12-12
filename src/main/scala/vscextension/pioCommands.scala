@@ -2,9 +2,12 @@ package vscextension
 
 // Defines command identifier strings for the PlatformIO Scala extension
 object pioCommands {
-  val buildProject = "pio-scala.buildProject"
-  val selectDefaultEnvironment = "pio-scala.selectDefaultEnvironment"
-  val importClangdCompilationDatabase = "pio-scala.importClangdCompilationDatabase"
-  val uploadFilesystemImage = "pio-scala.uploadFilesystemImage"
-  val uploadAndMonitor = "pio-scala.uploadAndMonitor"
+  val prefix = "pio-scala."
+  val buildProject = prefix + "buildProject"
+  val selectDefaultEnvironment = prefix + "selectDefaultEnvironment"
+  val importClangdCompilationDatabase = prefix + "importClangdCompilationDatabase"
+  val uploadFilesystemImage = prefix + "uploadFilesystemImage"
+  val uploadAndMonitor = prefix + "uploadAndMonitor"
+  val monitorComm = prefix + "monitor"
+
 }

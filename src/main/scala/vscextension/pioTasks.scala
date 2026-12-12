@@ -67,6 +67,15 @@ object pioTasks {
       problemMatchers = pio.mProblemMatchers
     )
 
+  def taskDeviceMonitor(projectDir: String): vscode.Task =
+    new vscode.Task(
+      taskDefinition = vscode.TaskDefinition("pio-scala-monitor"),
+      scope = vscode.TaskScope.Workspace,
+      name = "PlatformIO Device Monitor",
+      source = pio.mName,
+      execution = pio.runPio(Seq("device", "monitor"), projectDir)
+    )
+
   /** run a PlatformIO task and focus the first error if it occurs
     *
     * @return
