@@ -79,3 +79,4 @@ Arduino.h(189, 10): Error occurred here"
 
 ## other issues
 - use combined upload & monitor request like `pio run -e <env> -t upload -t monitor` so we don't miss mcu startup logs. make sure focus to error works, and monitor behaves correctly.
+- [x] fix GitHub Actions CI by publishing the pinned VS Code Scala.js utility dependency locally before compiling

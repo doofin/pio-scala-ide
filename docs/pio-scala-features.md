@@ -29,7 +29,7 @@ These are current capabilities, not a claim of feature parity:
 | Build command            | `pio-scala.buildProject` locates workspace `platformio.ini` files and runs `pio run` in a visible terminal.                                                                                                                                                                               |
 | `platformio.ini` outline | A document-symbol provider parses section headers and exposes them in VS Code's Outline view. The parser has MUnit coverage.                                                                                                                                                              |
 | Environment code lens    | Each `[env:...]` section gets a **Write Filesystem** lens. It runs `pio run --environment <env> --target uploadfs` as a VS Code process task, passing arguments separately rather than interpolating them into a shell command. An extension-host test checks the lens and its arguments. |
-| Packaging                | `sbt pkg` builds and stages the extension, then produces a VSIX under `out/`. `sbt i` packages it and installs the generated VSIX with the `code` CLI.                                                                                                                                   |
+| Packaging                | `sbt pkg` builds and stages the extension, then produces a VSIX under `out/`. `sbt i` packages it and installs the generated VSIX with the `code` CLI.                                                                                                                                    |
 
 ## Where to add value
 
@@ -117,3 +117,21 @@ flags only where the actual build database requires it.
 
 The reference feature inventory remains in
 [`pio-migration-inventory.md`](./pio-migration-inventory.md).
+
+## Future work
+For a jlc extension about hardware-software co-design:
+
+The JLC extension would benefit indirectly by consuming better firmware-project information and workflows from it—without PIO Scala IDE knowing about JLCEDA, `.eprj3`, or schematics.
+
+The highest-value enhancement would be a **stable, machine-readable firmware context API**. For a selected PlatformIO project and environment, expose things like:
+
+- board, MCU, platform, and framework;
+- source roots, compiler defines, include paths, and `compile_commands.json`;
+- build status, diagnostics, and firmware artifact paths;
+- selected environment and relevant upload/debug configuration.
+
+Make it available to other VS Code extensions through a documented, versioned extension API or commands. The JLC extension could then use that context to associate schematic components and nets with the correct firmware target, or offer AI tools grounded in the actual build configuration.
+
+After that, PIO Scala IDE could expose **structured build and diagnostic events** and, later, **serial/debug session information**. Those let the JLC extension correlate hardware context with build errors or runtime logs, while each extension remains independently useful.
+
+I’d prioritize the context API first, then build/diagnostic events. Keep the interface generic and read-only; let the JLC extension decide how to use the data. That complements the separation described in `jlcVscode.md` without coupling the two extensions.

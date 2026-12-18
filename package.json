@@ -64,7 +64,7 @@
             {
                 "command": "pio-scala.uploadAndMonitorDefault",
                 "key": "f5",
-                "when": "editorTextFocus && resourceLangId == ini"
+                "when": "true"
             }
         ],
         "taskDefinitions": [

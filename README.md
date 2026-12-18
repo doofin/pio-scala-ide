@@ -1,38 +1,23 @@
-# VS Code extensions with Scala.js
-This repository demonstrates how to build VS Code extensions using Scala.js, including examples of:
-- commands
-- inline completions
-- code actions
-- language-client integration
-- syntax highlighting
+# another VS Code extension for platformio
+This is another VS Code extension for PlatformIO built with Scala.js, focusing on distinct features and better integration with clang.
 
-And also testing infrastructure:
-- basic unit tests with MUnit under `src/test/scala`
-- integration tests with VS Code extension host under `src/inteTest`
-see [docs/test.md](./docs/test.md) for details.
+features:
+- code lens for platformio.ini to quickly upload filesystem or upload & monitor
+- quickly switch between different PlatformIO environments
+- automatically jump to the errors in the source code for upload & monitor
+- better integration with clang for code navigation/intelligence(we only support clang)
+- document symbols for platformio.ini
 
 WIP:
-- language configuration(Comment toggling,Brackets definition,etc)
-
-## Get started
+- automatically detect platformio.ini changes and reimport the project for clang.
+## Get started with compi
 
 Requirements: [Node.js/npm](https://nodejs.org/) and [sbt](https://www.scala-sbt.org/).
 
 1. Clone the repository and open it in VS Code. Let Metals import the sbt build.
 2. Run `sbt open` in the project root. This compiles the extension and opens a VS Code Extension Development Host. The first run may take a while.
-3. In the new window, open the Command Palette, run **Hello World**, and
-   confirm the notification appears.
-4. To try the language server, open a Plain Text document, type `AAA`, and
-   confirm the warning appears. Request completion to see TypeScript and
-   JavaScript suggestions.
 
 ## Build and package
-
-Compile the extension and prepare its language server:
-```bash
-sbt fastOptJS prepareExtension
-```
-
 To create a `.vsix` package in `out/`:
 ```bash
 sbt pkg

@@ -19,6 +19,13 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Checkout Scala.js VS Code utilities
+        uses: actions/checkout@v4
+        with:
+          repository: doofin/vscode-scalajs-hello
+          ref: 453440e4aba81d49421d9d0b28196e55a07dffc4
+          path: vscode-scalajs-hello
+
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
@@ -27,6 +34,10 @@ jobs:
           cache: sbt
 
       - uses: sbt/setup-sbt@v1
+
+      - name: Publish Scala.js VS Code utilities locally
+        working-directory: vscode-scalajs-hello
+        run: sbt publishLocal
 
       - name: compile
         run: sbt compile
