@@ -20,6 +20,7 @@ object extensionMain {
     commands.registerAllCommands(context)
     pioIniDocSymbols.register(context)
     pioCodeLenses.register(context)
+    CodeActions.registerCodeActions(context)
 
     // show the current language of the document
     // documentProps.showProps
@@ -29,9 +30,6 @@ object extensionMain {
 
     // quick pick palette, like command palette
     // quickPick.showQuickPick()
-
-    // code actions like quick fixes
-    // CodeActions.registerCodeActions(context)
 
     // semantic syntax highlighting for TODO markers in Scala files
     // SyntaxHighlighting.register(context)

@@ -75,6 +75,8 @@ Arduino.h(189, 10): Error occurred here"
 - npm test has errs. investigate, show your plans, don't code yet. run `npm test` to see it first.(java.util.concurrent.TimeoutException: test timed out after 30 seconds, java.lang.IllegalStateException: Could not start PlatformIO: Error: spawn pio ENOENT)
 - how to improve the stack traces for `npm test` so it points to scala source files? 
 - upload & monitor seems not focusing to the first error. investigate it
+- [x] add a basic C++ docstring template code action for methods and functions, using clangd-provided symbols
+- do it, but keep it simple, generate only the basic docstring template, no parameters or returns.
 
 
 ## other issues

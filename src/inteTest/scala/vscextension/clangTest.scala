@@ -166,7 +166,7 @@ class clangTest extends FunSuite {
     }
   }
 
-  test("provides go to definition through the clangd VS Code extension") {
+  test("adds a C++ docstring action and provides go to definition through clangd") {
     val clangdExtension =
       vscode.extensions.getExtension[js.Any](clangdExtensionId).toOption
 
@@ -219,6 +219,35 @@ int pioScalaClangdUse() { return pioScalaClangdTarget(); }
                 .toFuture
                 .flatMap { document =>
                   vscode.window.showTextDocument(document).toFuture.flatMap { _ =>
+                    val actionPosition =
+                      document.positionAt(document.getText().indexOf("pioScalaClangdUse"))
+                    vscode.commands
+                      .executeCommand[js.Array[js.Dynamic]](
+                        "vscode.executeCodeActionProvider",
+                        document.uri,
+                        new vscode.Range(actionPosition, actionPosition)
+                      )
+                      .toFuture
+                      .flatMap { actions =>
+                        val docstringAction = actions.iterator.find(action =>
+                          action.selectDynamic("title").asInstanceOf[String] ==
+                            "Generate C++ docstring"
+                        )
+                        assert(docstringAction.isDefined, "expected the C++ docstring action")
+                        val edit =
+                          docstringAction.get.selectDynamic("edit")
+                            .asInstanceOf[vscode.WorkspaceEdit]
+                        vscode.workspace.applyEdit(edit).toFuture.map { applied =>
+                          assert(applied, "expected the docstring edit to apply")
+                          val docstring =
+                            "/**\n * \n */\nint pioScalaClangdUse"
+                          assert(
+                            document.getText().contains(docstring),
+                            "expected a basic docstring above the function"
+                          )
+                        }
+                      }
+                      .flatMap { _ =>
                     val identifier = "pioScalaClangdTarget"
                     val position =
                       document.positionAt(document.getText().lastIndexOf(identifier))
@@ -237,6 +266,7 @@ int pioScalaClangdUse() { return pioScalaClangdTarget(); }
                           pathMod.normalize(targetUri.selectDynamic("fsPath").asInstanceOf[String]),
                           pathMod.normalize(headerPath)
                         )
+                    }
                     }
                   }
                 }
