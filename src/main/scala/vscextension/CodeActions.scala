@@ -7,9 +7,10 @@ import scala.scalajs.js.JSConverters.*
 import typings.vscode.mod as vscode
 
 import com.ecofunctor.vsc.facade.vscodeUtils.*
+import com.ecofunctor.vsc.CodeActions.vscCodeActionProvider
 
 object CodeActions {
-  private val actionTitle = "Generate C++ docstring"
+  private val actionTitle = "create doc string"
 
   def registerCodeActions(context: vscode.ExtensionContext): Unit = {
     val provider =
@@ -19,25 +20,27 @@ object CodeActions {
             range: vscode.Selection,
             _codeActionContext: vscode.CodeActionContext,
             _token: vscode.CancellationToken
-        ): js.Promise[js.Array[vscode.CodeAction]] =
+        ): js.Promise[js.Array[vscode.CodeAction]] = {
+
           vscode.commands
-            .executeCommand[js.Array[js.Dynamic]](
+            .executeCommand[js.Array[vscode.DocumentSymbol]](
               "vscode.executeDocumentSymbolProvider",
               document.uri
             )
             .toFuture
             .map { symbols =>
-              if (!js.Dynamic.global.Array.isArray(symbols).asInstanceOf[Boolean])
-                js.Array()
-              else
-                functionAt(symbols, range.start).filterNot { symbol =>
-                  hasDocCommentAbove(document, declarationLine(symbol))
-                } match {
-                  case Some(symbol) => js.Array(createDocstringAction(document, symbol))
-                  case None         => js.Array()
-                }
+              val func = functionAt(symbols, range.start)
+
+              // skip if the function already has a doc comment above
+              func.filterNot { symbol =>
+                hasDocAbove(document, declarationLine(symbol))
+              } match {
+                case Some(symbol) => js.Array(createDocAction(document, symbol))
+                case None         => js.Array()
+              }
             }
             .toJSPromise
+        }
       }.asInstanceOf[vscode.CodeActionProvider[vscode.CodeAction]]
 
     val registration = vscode.languages.registerCodeActionsProvider(
@@ -51,12 +54,12 @@ object CodeActions {
   }
 
   private def functionAt(
-      symbols: js.Array[js.Dynamic],
+      symbols: js.Array[vscode.DocumentSymbol],
       position: vscode.Position
-  ): Option[js.Dynamic] =
+  ) =
     flattenSymbols(symbols)
       .filter { symbol =>
-        val kind = symbol.selectDynamic("kind").asInstanceOf[Double].toInt
+        val kind = symbol.kind.asInstanceOf[Double].toInt
         val functionKinds =
           Seq(
             vscode.SymbolKind.Function,
@@ -65,9 +68,9 @@ object CodeActions {
           )
         val symbolRange = rangeOf(symbol)
         val startLine =
-          symbolRange.selectDynamic("start").selectDynamic("line").asInstanceOf[Double].toInt
+          symbolRange.start.line.toInt
         val endLine =
-          symbolRange.selectDynamic("end").selectDynamic("line").asInstanceOf[Double].toInt
+          symbolRange.end.line.toInt
         functionKinds.contains(kind) &&
         position.line.toInt >= startLine &&
         position.line.toInt <= endLine
@@ -75,47 +78,43 @@ object CodeActions {
       .sortBy { symbol =>
         val symbolRange = rangeOf(symbol)
         val startLine =
-          symbolRange.selectDynamic("start").selectDynamic("line").asInstanceOf[Double].toInt
+          symbolRange.start.line.toInt
         val endLine =
-          symbolRange.selectDynamic("end").selectDynamic("line").asInstanceOf[Double].toInt
+          symbolRange.end.line.toInt
         endLine - startLine
       }
       .headOption
 
-  private def flattenSymbols(symbols: js.Array[js.Dynamic]): Seq[js.Dynamic] =
+  private def flattenSymbols(symbols: js.Array[vscode.DocumentSymbol]): Seq[vscode.DocumentSymbol] =
     symbols.iterator.toSeq.flatMap { symbol =>
-      val children = symbol.selectDynamic("children")
+      val children = symbol.children
       val nested =
         if (js.Dynamic.global.Array.isArray(children).asInstanceOf[Boolean])
-          flattenSymbols(children.asInstanceOf[js.Array[js.Dynamic]])
+          flattenSymbols(children)
         else Seq.empty
       symbol +: nested
     }
 
-  private def rangeOf(symbol: js.Dynamic): js.Dynamic = {
-    val range = symbol.selectDynamic("range")
-    if (js.typeOf(range) != "undefined") range
-    else symbol.selectDynamic("location").selectDynamic("range")
-  }
+  private def rangeOf(symbol: vscode.DocumentSymbol) = symbol.range
 
-  private def declarationLine(symbol: js.Dynamic): Int = {
-    val selectionRange = symbol.selectDynamic("selectionRange")
+  private def declarationLine(symbol: vscode.DocumentSymbol): Int = {
+    val selectionRange = symbol.selectionRange
     val line =
       if (js.typeOf(selectionRange) != "undefined")
-        selectionRange.selectDynamic("start").selectDynamic("line")
-      else rangeOf(symbol).selectDynamic("start").selectDynamic("line")
-    line.asInstanceOf[Double].toInt
+        selectionRange.start.line
+      else rangeOf(symbol).start.line
+    line.toInt
   }
 
-  private def hasDocCommentAbove(document: vscode.TextDocument, line: Int): Boolean =
+  private def hasDocAbove(document: vscode.TextDocument, line: Int): Boolean =
     (line - 1 to 0 by -1).iterator
       .map(index => document.lineAt(index).text.trim)
       .find(_.nonEmpty)
       .exists(text => text.startsWith("///") || text.endsWith("*/"))
 
-  private def createDocstringAction(
+  private def createDocAction(
       document: vscode.TextDocument,
-      symbol: js.Dynamic
+      symbol: vscode.DocumentSymbol
   ): vscode.CodeAction = {
     val line = declarationLine(symbol)
     val lineText = document.lineAt(line).text

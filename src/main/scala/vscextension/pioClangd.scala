@@ -49,7 +49,7 @@ object pioClangd {
           setClangEnv(projectDir).map(_.map(projectDir -> _))
         case None =>
           vscode.window.showErrorMessage(
-            "pio-scala: No PlatformIO project found in a workspace containing platformio.ini."
+            "pio-scala: No platformio.ini found in current folder/workspace"
           )
           Future.successful(None)
       }
