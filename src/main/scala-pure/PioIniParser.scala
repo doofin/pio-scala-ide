@@ -1,6 +1,7 @@
 package vscextension
 
 object PioIniParser {
+  val pioIniFileName = "platformio.ini"
 
   /** Represents a section in platformio.ini file.
     *
@@ -18,6 +19,8 @@ object PioIniParser {
   )
   private val SectionHeader = """^\[([^\[\]]+)\]$""".r
   private val DefaultEnvsLine = """(?i)^(\s*default_envs\s*=\s*)(.*)$""".r
+  private val EnvironmentReferenceLine =
+    """(?i)^(\s*)(default_envs|extends)(\s*=\s*)(.*)$""".r
 
   def environments(text: String): Seq[String] =
     parseToSection(text)
@@ -31,16 +34,67 @@ object PioIniParser {
       .flatMap { section =>
         lines
           .slice(section.startLine + 1, section.endLineEx)
-          .collectFirst {
-            case DefaultEnvsLine(_, rawValue) =>
-              val commentIndex = rawValue.indexWhere(char => char == '#' || char == ';')
-              val value =
-                if (commentIndex >= 0) rawValue.take(commentIndex)
-                else rawValue
-              value.split(",").iterator.map(_.trim).filter(_.nonEmpty).toSeq
+          .collectFirst { case DefaultEnvsLine(_, rawValue) =>
+            val commentIndex = rawValue.indexWhere(char => char == '#' || char == ';')
+            val value =
+              if (commentIndex >= 0) rawValue.take(commentIndex)
+              else rawValue
+            value.split(",").iterator.map(_.trim).filter(_.nonEmpty).toSeq
           }
       }
       .getOrElse(Seq.empty)
+  }
+
+  def environmentDefinitionAt(
+      text: String,
+      lineNumber: Int,
+      column: Int
+  ): Option[PioIniSection] = {
+    val lines = text.split("\r\n|\n", -1).toIndexedSeq
+    val sections = parseToSection(text)
+
+    for {
+      line <- lines.lift(lineNumber)
+      currentSection <- sections.find(section =>
+        lineNumber >= section.startLine && lineNumber < section.endLineEx
+      )
+      matchData <- line match {
+        case EnvironmentReferenceLine(_, key, _, rawValue) =>
+          val isSupportedReference =
+            (key.equalsIgnoreCase("default_envs") && currentSection.name == "platformio") ||
+              (key.equalsIgnoreCase("extends") && currentSection.name.startsWith("env:"))
+          if (isSupportedReference) {
+            val valueOffset = line.indexOf(rawValue, line.indexOf('=') + 1)
+            Some(rawValue -> valueOffset)
+          } else None
+        case _ => None
+      }
+      (rawValue, valueOffset) = matchData
+      environment <- referencedEnvironmentAt(rawValue, valueOffset, column)
+      section <- sections.find(_.name == s"env:$environment")
+    } yield section
+  }
+
+  private def referencedEnvironmentAt(
+      rawValue: String,
+      valueOffset: Int,
+      column: Int
+  ): Option[String] = {
+    val commentIndex = rawValue.indexWhere(char => char == '#' || char == ';')
+    val value =
+      if (commentIndex >= 0) rawValue.take(commentIndex)
+      else rawValue
+    val tokens = value.split(",", -1).toIndexedSeq
+    val offsets = tokens.scanLeft(valueOffset)((offset, token) => offset + token.length + 1)
+    tokens.zip(offsets).collectFirst {
+      case (token, offset)
+          if token.trim.nonEmpty &&
+            column >= offset + token.length - token.dropWhile(_.isWhitespace).length &&
+            column < offset + token.length - token
+              .dropWhile(_.isWhitespace)
+              .length + token.trim.length =>
+        token.trim.stripPrefix("env:")
+    }
   }
 
   def setDefaultEnvironment(text: String, environment: String): String = {
@@ -60,12 +114,14 @@ object PioIniParser {
         if (text.isEmpty || text.endsWith(lineEnding)) "" else lineEnding
       s"$text${separator}[platformio]${lineEnding}default_envs = $environment"
     } else {
-      val nextHeader = ((platformioHeader + 1) until lines.length).find { index =>
-        lines(index).trim match {
-          case SectionHeader(_) => true
-          case _                => false
+      val nextHeader = ((platformioHeader + 1) until lines.length)
+        .find { index =>
+          lines(index).trim match {
+            case SectionHeader(_) => true
+            case _                => false
+          }
         }
-      }.getOrElse(lines.length)
+        .getOrElse(lines.length)
       val existingDefault = ((platformioHeader + 1) until nextHeader).find { index =>
         lines(index) match {
           case DefaultEnvsLine(_, _) => true
@@ -113,14 +169,16 @@ object PioIniParser {
       }
     }
 
-    headers.zipWithIndex.map { case ((name, startLine), index) =>
-      val endLineExclusive =
-        headers.lift(index + 1).map(_._2).getOrElse(lines.length)
-      PioIniSection(name, startLine, endLineExclusive)
-    }.filter { section =>
-      section.name == "platformio" ||
-      (section.name.startsWith("env:") && section.name.stripPrefix("env:").nonEmpty)
-    }
+    headers.zipWithIndex
+      .map { case ((name, startLine), index) =>
+        val endLineExclusive =
+          headers.lift(index + 1).map(_._2).getOrElse(lines.length)
+        PioIniSection(name, startLine, endLineExclusive)
+      }
+      .filter { section =>
+        section.name == "platformio" ||
+        (section.name.startsWith("env:") && section.name.stripPrefix("env:").nonEmpty)
+      }
   }
 
 }

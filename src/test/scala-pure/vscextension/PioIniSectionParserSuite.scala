@@ -63,4 +63,37 @@ platform = ststm32
     assert(updated.contains("[platformio]\ndefault_envs = board"))
     assertEquals(PioIniParser.defaultEnvironments(updated), Seq("board"))
   }
+
+  test("resolves default and inherited environment references at the cursor") {
+    val text = """[platformio]
+default_envs = first, second ; comment
+
+[env:first]
+platform = ststm32
+
+[env:second]
+extends = first
+"""
+
+    assertEquals(
+      PioIniParser.environmentDefinitionAt(text, lineNumber = 1, column = 22),
+      Some(PioIniSection("env:second", startLine = 6, endLineEx = 8))
+    )
+    assertEquals(
+      PioIniParser.environmentDefinitionAt(text, lineNumber = 7, column = 11),
+      Some(PioIniSection("env:first", startLine = 3, endLineEx = 5))
+    )
+  }
+
+  test("does not resolve non-reference values or unknown environments") {
+    val text = """[platformio]
+default_envs = missing
+
+[env:board]
+board = missing
+"""
+
+    assertEquals(PioIniParser.environmentDefinitionAt(text, 1, 16), None)
+    assertEquals(PioIniParser.environmentDefinitionAt(text, 4, 9), None)
+  }
 }

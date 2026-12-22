@@ -80,7 +80,7 @@ Arduino.h(189, 10): Error occurred here"
 - import the clangd compilation database after selecting and saving the default environment.
 - when user picks a default environment(quick pick), trigger the import of the clangd
 - after changing the default environment, upload and monitor is stale and still uses the previous environment. 
-- pio ini: enhance platformio.ini language support to add go to definition for environments
+- [x] pio ini: enhance platformio.ini language support to add go to definition for environments
 
 
 ## other issues

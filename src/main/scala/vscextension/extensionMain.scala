@@ -19,6 +19,7 @@ object extensionMain {
     // register all commands
     commands.registerAllCommands(context)
     pioIniDocSymbols.register(context)
+    pioIniDefinition.register(context)
     pioCodeLenses.register(context)
     CodeActions.registerCodeActions(context)
 

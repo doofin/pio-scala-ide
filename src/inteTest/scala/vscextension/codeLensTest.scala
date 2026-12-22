@@ -94,4 +94,70 @@ platform = ststm32
         nodeColonfsMod.rmdirSync(tempDirectory)
       }
   }
+
+  test("provides definitions for default and inherited environment names") {
+    val tempDirectory =
+      nodeColonfsMod
+        .mkdtempSync(pathMod.join(osMod.tmpdir(), "pio-scala-ini-definition-"))
+        .toString
+    val configPath = pathMod.join(tempDirectory, "platformio.ini")
+    val text =
+      """[platformio]
+default_envs = first, second
+
+[env:first]
+
+[env:second]
+extends = first
+"""
+    nodeColonfsMod.writeFileSync(configPath, text)
+    val uri = vscode.Uri.file(configPath)
+
+    extension.get
+      .activate()
+      .toFuture
+      .flatMap(_ => vscode.workspace.openTextDocument(uri).toFuture)
+      .flatMap(document => vscode.languages.setTextDocumentLanguage(document, "ini").toFuture)
+      .flatMap { document =>
+        val defaultPosition =
+          document.positionAt(document.getText().indexOf("second"))
+        vscode.commands
+          .executeCommand[js.Array[js.Dynamic]](
+            "vscode.executeDefinitionProvider",
+            uri,
+            defaultPosition
+          )
+          .toFuture
+          .flatMap { defaultDefinitions =>
+            assertEquals(defaultDefinitions.length, 1)
+            assertEquals(
+              defaultDefinitions(0).selectDynamic("range").selectDynamic("start")
+                .selectDynamic("line").asInstanceOf[Double].toInt,
+              5
+            )
+
+            val extendsPosition =
+              document.positionAt(document.getText().lastIndexOf("first"))
+            vscode.commands
+              .executeCommand[js.Array[js.Dynamic]](
+                "vscode.executeDefinitionProvider",
+                uri,
+                extendsPosition
+              )
+              .toFuture
+              .map { extendsDefinitions =>
+                assertEquals(extendsDefinitions.length, 1)
+                assertEquals(
+                  extendsDefinitions(0).selectDynamic("range").selectDynamic("start")
+                    .selectDynamic("line").asInstanceOf[Double].toInt,
+                  3
+                )
+              }
+          }
+      }
+      .andThen { case _ =>
+        nodeColonfsMod.unlinkSync(configPath)
+        nodeColonfsMod.rmdirSync(tempDirectory)
+      }
+  }
 }
