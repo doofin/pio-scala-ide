@@ -15,12 +15,13 @@ import com.ecofunctor.vsc.facade.vscodeUtils.*
 object commands {
   // Store all the commands here
   def registerAllCommands(context: vscode.ExtensionContext) = {
+
     val cmds =
       Seq(
         (pioCommands.buildProject, (_: Any) => pio.buildProject()),
         (pioCommands.uploadAndMonitorDefault, (_: Any) => pio.uploadAndMonitorDefault()),
         (
-          pioCommands.importClangdCompilationDatabase,
+          pioCommands.importClangd,
           (_: Any) => pioClangd.clangImport()
         )
       )

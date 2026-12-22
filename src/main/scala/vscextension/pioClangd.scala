@@ -55,8 +55,7 @@ object pioClangd {
       }
       .flatMap {
         case Some((projectDir, environment)) =>
-          prepareDatabase(projectDir, environment)
-            .flatMap(configureClangd)
+          importForEnvironment(projectDir, environment)
         case None => Future.successful(())
       }
       .failed
@@ -64,6 +63,9 @@ object pioClangd {
         vscode.window.showErrorMessage(s"pio-scala clangd import failed: $error")
       }
   }
+
+  def importForEnvironment(projectDir: String, environment: String): Future[Unit] =
+    prepareDatabase(projectDir, environment).flatMap(configureClangd)
 
   def prepareDatabase(projectDir: String, environment: String): Future[ImportReport] =
     runCompiledbWithProgress(projectDir, environment).flatMap { cliOutput =>

@@ -14,7 +14,6 @@ import pioEnv.*
 
 object pioEnv {
   val statusPrefix = "pio env:"
-  val selectEnvCommandId = pioCommands.selectDefaultEnvironment
   val projectConfigGlob = "**/platformio.ini"
   val ignoredPathsGlob = "**/{.git,node_modules,.pio}/**"
   val openConfigLabel = "Open platformio.ini"
@@ -222,7 +221,14 @@ final class pioEnv(
             mainStatusItem.tooltip =
               s"Default environment for ${pathMod.basename(projectDir)}. Click to change."
             updateUploadMonitorStatus(projectDir, Some(environment))
-            Future.successful(())
+            pioClangd
+              .importForEnvironment(projectDir, environment)
+              .recover { case error =>
+                vscode.window.showErrorMessage(
+                  s"pioScala: Could not import the clangd compilation database: $error"
+                )
+                ()
+              }
           }
         }
       }

@@ -77,6 +77,10 @@ Arduino.h(189, 10): Error occurred here"
 - upload & monitor seems not focusing to the first error. investigate it
 - [x] add a basic C++ docstring template code action for methods and functions, using clangd-provided symbols
 - do it, but keep it simple, generate only the basic docstring template, no parameters or returns.
+- import the clangd compilation database after selecting and saving the default environment.
+- when user picks a default environment(quick pick), trigger the import of the clangd
+- after changing the default environment, upload and monitor is stale and still uses the previous environment. 
+- pio ini: enhance platformio.ini language support to add go to definition for environments
 
 
 ## other issues

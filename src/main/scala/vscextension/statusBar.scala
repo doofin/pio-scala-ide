@@ -9,7 +9,6 @@ import typings.vscode.mod as vscode
 import com.ecofunctor.vsc.facade.vscodeUtils.*
 
 import pioCommands.monitorComm
-import pioEnv.selectEnvCommandId
 
 object statusBar {
 
@@ -43,7 +42,7 @@ object statusBar {
 
     context.pushDisposables(
       vscode.commands
-        .registerCommand(selectEnvCommandId, { _ => env.setDefaultEnv() }),
+        .registerCommand(pioCommands.selectDefaultEnvironment, { _ => env.setDefaultEnv() }),
       monitorCommand,
       vscode.workspace.onDidSaveTextDocument(
         { doc =>
@@ -83,7 +82,7 @@ object statusBar {
     envItem.name = "pio default environment"
     envItem.text = "pio: Loading..."
     envItem.tooltip = "change pio default environment"
-    envItem.command = selectEnvCommandId
+    envItem.command = pioCommands.selectDefaultEnvironment
     envItem.show()
     envItem
   }

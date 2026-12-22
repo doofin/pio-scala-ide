@@ -33,8 +33,8 @@ object pioBuildTest {
                   s"${pioCommands.uploadAndMonitorDefault} is not registered"
                 )
                 Mocha.assert(
-                  commands.contains(pioCommands.importClangdCompilationDatabase),
-                  s"${pioCommands.importClangdCompilationDatabase} is not registered"
+                  commands.contains(pioCommands.importClangd),
+                  s"${pioCommands.importClangd} is not registered"
                 )
               })
           )
